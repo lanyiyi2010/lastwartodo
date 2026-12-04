@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor & OS
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Test coverage
+coverage/
+
+# Local secrets & server sync credentials
+.env.local
+.env.*.local
+
+# Keep local markdown docs/notes/skills strictly local (never upload to GitHub)
+*.md
