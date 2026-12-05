@@ -233,7 +233,7 @@ export function ProfileModal({
 
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setFormError('请输入 Profile 名称。');
+      setFormError('请输入角色档案名称。');
       return;
     }
 
@@ -241,7 +241,7 @@ export function ProfileModal({
     if (serverInput.trim() !== '') {
       const parsed = parseServerId(serverInput);
       if (parsed === undefined) {
-        setFormError('Server 编号必须为 1 ~ 99999 之间的正整数（例如 105）。');
+        setFormError('服务器编号必须为 1 ~ 99999 之间的正整数（例如 105）。');
         return;
       }
       homeServerId = parsed;
@@ -285,10 +285,10 @@ export function ProfileModal({
 
   const modalTitle =
     mode === 'create'
-      ? '新建角色档案（Profile）'
+      ? '新建角色档案'
       : mode === 'edit'
-        ? '编辑角色档案（Profile）'
-        : '管理角色档案（Profiles）';
+        ? '编辑角色档案'
+        : '管理角色档案';
 
   return (
     <div
@@ -312,7 +312,7 @@ export function ProfileModal({
                   setEditingProfileId(null);
                   setFormError(null);
                 }}
-                aria-label="返回 Profile 列表"
+                aria-label="返回角色档案列表"
                 className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -326,7 +326,7 @@ export function ProfileModal({
                 {modalTitle}
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                免登录多角色管理 · 每个 Profile 的任务、打卡与偏好完全隔离
+                免登录多角色管理 · 每个角色档案的任务、打卡与偏好完全隔离
               </p>
             </div>
           </div>
@@ -334,7 +334,7 @@ export function ProfileModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭 Profile 管理"
+            aria-label="关闭角色档案管理"
             className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -345,7 +345,7 @@ export function ProfileModal({
           <div className="mt-4 space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[var(--text-secondary)]">
-                共 {profiles.length} 个 Profile
+                共 {profiles.length} 个角色档案
               </span>
               <button
                 type="button"
@@ -353,7 +353,7 @@ export function ProfileModal({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-cyan)] px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:brightness-110"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>新建 Profile</span>
+                <span>新建角色档案</span>
               </button>
             </div>
 
@@ -369,10 +369,10 @@ export function ProfileModal({
                   />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold text-[var(--text-primary)]">
-                      确认删除 Profile「{confirmDeleteProfile.name}」？
+                      确认删除角色档案「{confirmDeleteProfile.name}」？
                     </p>
                     <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                      该 Profile 下的 {confirmDeleteProfile.tasks.length} 项任务、今日打卡记录及界面偏好将被永久清除，无法恢复。
+                      该角色档案下的 {confirmDeleteProfile.tasks.length} 项任务、今日打卡记录及界面偏好将被永久清除，无法恢复。
                     </p>
                     <div className="mt-3 flex items-center justify-end gap-2">
                       <button
@@ -461,8 +461,8 @@ export function ProfileModal({
                       <button
                         type="button"
                         onClick={() => openEditForm(profile)}
-                        aria-label={`编辑 Profile ${profile.name}`}
-                        title="编辑 Profile"
+                        aria-label={`编辑角色档案 ${profile.name}`}
+                        title="编辑角色档案"
                         className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--accent-cyan)]"
                       >
                         <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -471,11 +471,11 @@ export function ProfileModal({
                         type="button"
                         disabled={!canDeleteProfiles}
                         onClick={() => setConfirmDeleteId(profile.id)}
-                        aria-label={`删除 Profile ${profile.name}`}
+                        aria-label={`删除角色档案 ${profile.name}`}
                         title={
                           canDeleteProfiles
-                            ? '删除 Profile'
-                            : '至少保留 1 个 Profile，请先新建其他角色'
+                            ? '删除角色档案'
+                            : '至少保留 1 个角色档案，请先新建其他角色'
                         }
                         className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--accent-rose-soft)] hover:text-[var(--accent-rose)] disabled:cursor-not-allowed disabled:opacity-35"
                       >
@@ -489,7 +489,7 @@ export function ProfileModal({
 
             {!canDeleteProfiles && (
               <p className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3 py-2 text-xs text-[var(--text-muted)]">
-                提示：系统至少需要保留 1 个 Profile。如需删除当前角色，请先点击上方「新建 Profile」创建一个新角色档案。
+                提示：系统至少需要保留 1 个角色档案。如需删除当前角色，请先点击上方「新建角色档案」创建一个新角色档案。
               </p>
             )}
           </div>
@@ -512,7 +512,7 @@ export function ProfileModal({
                       {formatServerLabel(parsedServerPreview)}
                     </span>
                   ) : (
-                    <span>尚未绑定 home Server（可选）</span>
+                    <span>尚未绑定所在服务器（可选）</span>
                   )}
                 </div>
               </div>
@@ -524,7 +524,7 @@ export function ProfileModal({
                   htmlFor="profile-name-input"
                   className="mb-1 block text-xs font-semibold text-[var(--text-primary)]"
                 >
-                  Profile 名称
+                  角色档案名称
                 </label>
                 <input
                   id="profile-name-input"
@@ -542,11 +542,11 @@ export function ProfileModal({
                   htmlFor="profile-server-input"
                   className="mb-1 block text-xs font-semibold text-[var(--text-primary)]"
                 >
-                  所在 Server 编号（可选）
+                  所在服务器编号（可选）
                 </label>
                 <div className="flex items-center overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] focus-within:border-[var(--accent-cyan)]">
                   <span className="select-none border-r border-[var(--border-subtle)] px-2.5 py-2 font-mono text-xs font-semibold text-[var(--text-muted)]">
-                    State#
+                    #
                   </span>
                   <input
                     id="profile-server-input"
@@ -759,7 +759,7 @@ export function ProfileModal({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-cyan)] px-4 py-2 text-xs font-semibold text-slate-950 transition hover:brightness-110 disabled:opacity-45"
               >
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{mode === 'create' ? '创建并切换' : '保存 Profile'}</span>
+                <span>{mode === 'create' ? '创建并切换' : '保存角色档案'}</span>
               </button>
             </div>
           </form>

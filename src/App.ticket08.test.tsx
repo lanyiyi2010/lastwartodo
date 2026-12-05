@@ -16,7 +16,7 @@ import {
   serializeSyncedState,
 } from './domain/sync';
 import { createTestEnvironment } from './test/environment';
-import { addQuickDailyTask } from './test/uiHelpers';
+import { addQuickDailyTask, openProfileMenu } from './test/uiHelpers';
 
 async function readBlobText(blob: Blob): Promise<string> {
   if (typeof blob.text === 'function') {
@@ -73,10 +73,10 @@ describe('Ticket 08 — Secret GitHub Gist Sync, Conflict Resolution Modal & JSO
     // Zero network requests when unconfigured
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    // Open Sync & Backup modal from header sync pill
-    const syncPill = screen.getByRole('button', { name: /云同步|同步状态/ });
-    expect(syncPill).toHaveTextContent(/未连接/);
-    await user.click(syncPill);
+    // Open Sync & Backup modal from header icon-only sync button
+    const syncBtn = screen.getByRole('button', { name: /云同步状态：未连接/ });
+    expect(syncBtn.textContent?.trim()).toBe('');
+    await user.click(syncBtn);
 
     const dialog = screen.getByRole('dialog', { name: /云端同步与备份/ });
     const patInput = within(dialog).getByLabelText(/GitHub Personal Access Token/);
@@ -99,26 +99,28 @@ describe('Ticket 08 — Secret GitHub Gist Sync, Conflict Resolution Modal & JSO
       files: Record<string, { content: string }>;
     };
     expect(parsedBody.public).toBe(false);
-    expect(parsedBody.files[GIST_SYNC_FILENAME]?.content).toContain('Secret Tasks');
+    expect(parsedBody.files[GIST_SYNC_FILENAME]?.content).toContain('秘密任务');
 
     // PAT lives strictly in GIST_SYNC_STORAGE_KEY, never in STORAGE_KEY
     expect(env.storage.getItem(GIST_SYNC_STORAGE_KEY)).toContain(SECRET_PAT);
     expect(env.storage.getItem(GIST_SYNC_STORAGE_KEY)).toContain('secret-gist-9001');
     expect(env.storage.getItem(STORAGE_KEY)).not.toContain(SECRET_PAT);
 
-    // UI shows synced status & created Gist ID
+    // UI shows synced status (green Cloud icon) & created Gist ID
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /云同步|同步状态/ })).toHaveTextContent(/已同步/);
+      const syncedBtn = screen.getByRole('button', { name: /云同步状态：已同步/ });
+      expect(syncedBtn.className).toContain('accent-emerald');
+      expect(syncedBtn.querySelector('.lucide-cloud')).not.toBeNull();
     });
     expect(within(dialog).getByDisplayValue('secret-gist-9001')).toBeInTheDocument();
 
     // Disconnect cleanly: clears sync storage, preserves local tasks, stops network calls
     await user.click(within(dialog).getByRole('button', { name: /断开连接/ }));
     expect(env.storage.getItem(GIST_SYNC_STORAGE_KEY)).toBeNull();
-    expect(screen.getByRole('button', { name: /云同步|同步状态/ })).toHaveTextContent(/未连接/);
+    expect(screen.getByRole('button', { name: /云同步状态：未连接/ })).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: /关闭/ }));
-    expect(screen.getByText('Secret Tasks')).toBeInTheDocument();
+    expect(screen.getByText('秘密任务')).toBeInTheDocument();
   });
 
   it('triggers debounced auto-sync after local edits and shows Offline status on network error while keeping local edits saved', async () => {
@@ -187,7 +189,7 @@ describe('Ticket 08 — Secret GitHub Gist Sync, Conflict Resolution Modal & JSO
     act(() => {
       env.clock.advanceBy(10_000);
     });
-    const checkbox = screen.getByRole('checkbox', { name: /Radar Tasks/ });
+    const checkbox = screen.getByRole('checkbox', { name: /雷达任务/ });
     await user.click(checkbox);
     act(() => {
       env.clock.advanceBy(5_000);
@@ -207,7 +209,7 @@ describe('Ticket 08 — Secret GitHub Gist Sync, Conflict Resolution Modal & JSO
     );
     expect(remoteContent).toContain('"theme": "light"');
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /云同步|同步状态/ })).toHaveTextContent(/已同步/);
+      expect(screen.getByRole('button', { name: /云同步状态：已同步/ })).toBeInTheDocument();
     });
 
     // Now simulate offline on next edit -> shows 离线 while local edit persists
@@ -220,7 +222,7 @@ describe('Ticket 08 — Secret GitHub Gist Sync, Conflict Resolution Modal & JSO
     expect(env.storage.getItem(STORAGE_KEY)).toContain('"theme":"dark"');
     await waitFor(
       () => {
-        expect(screen.getByRole('button', { name: /云同步|同步状态/ })).toHaveTextContent(/离线/);
+        expect(screen.getByRole('button', { name: /云同步状态：离线/ })).toBeInTheDocument();
       },
       { timeout: 2000 },
     );
@@ -316,8 +318,12 @@ describe('Ticket 08 — Secret GitHub Gist Sync, Conflict Resolution Modal & JSO
     expect(screen.getByText('Base Daily')).toBeInTheDocument();
     expect(screen.getByText('Local Only Task')).toBeInTheDocument();
     expect(screen.getByText('Remote Only Task')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /切换到 Profile 远端小号/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /云同步|同步状态/ })).toHaveTextContent(/已同步/);
+    const profileMenu = await openProfileMenu(user);
+    expect(
+      within(profileMenu).getByRole('menuitemradio', { name: /切换到角色档案 远端小号/ }),
+    ).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: /云同步状态：已同步/ })).toBeInTheDocument();
     unmountMerge();
 
     // --- 2. Pull Remote ---
@@ -523,7 +529,7 @@ describe('Ticket 08 — Secret GitHub Gist Sync, Conflict Resolution Modal & JSO
     await waitFor(() => {
       expect(screen.getByText('Cloud Synced Task')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /云同步|同步状态/ })).toHaveTextContent(/已同步/);
+    expect(screen.getByRole('button', { name: /云同步状态：已同步/ })).toBeInTheDocument();
 
     // Simulate expired/invalid token -> Error status without leaking PAT
     rejectAuth = true;
@@ -531,7 +537,7 @@ describe('Ticket 08 — Secret GitHub Gist Sync, Conflict Resolution Modal & JSO
     const alert = await within(syncDialog).findByRole('alert');
     expect(alert).toHaveTextContent(/Token|权限|401/);
     expect(alert.textContent).not.toContain(SECRET_PAT);
-    expect(screen.getByRole('button', { name: /云同步|同步状态/ })).toHaveTextContent(/同步出错/);
+    expect(screen.getByRole('button', { name: /云同步状态：同步出错/ })).toBeInTheDocument();
   });
 
   it('preserves mid-sync local edits without clobbering on pull and flushes queued auto-sync after in-flight push completes', async () => {

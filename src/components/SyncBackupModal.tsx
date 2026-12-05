@@ -460,7 +460,7 @@ export function SyncBackupModal({
                 本地 JSON 完整备份
               </h3>
               <p className="mt-1 text-xs text-[var(--text-muted)]">
-                一键导出或恢复所有 Profiles、任务、Goals、Task Pool、自定义 Templates 与服务器缓存（严格排除 GitHub Token 等敏感凭证）。
+                一键导出或恢复所有角色档案、任务、大目标、公共任务池、自定义模板与服务器缓存（严格排除 GitHub Token 等敏感凭证）。
               </p>
             </div>
 

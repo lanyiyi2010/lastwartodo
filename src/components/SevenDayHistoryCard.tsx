@@ -134,7 +134,7 @@ export function SevenDayHistoryCard({
           </span>
         </div>
         <span className="text-[10px] text-[var(--text-muted)]">
-          跨 Game Day (UTC-2) 自动归档，最多保留近 7 天轻量快照
+          跨游戏日 (UTC-2) 自动归档，最多保留近 7 天轻量快照
         </span>
       </div>
     </div>

@@ -39,7 +39,7 @@ describe('Ticket 04 — Limited-Time Event Tasks, Pinning, Live Countdown & Auto
     // 3. Create a Counter Limited-Time Event Task (3/3) expiring in 2 days (Server 2026-06-17 12:00 / Local 2026-06-17 22:00)
     const limitedDialog2 = await openCreateLimitedModal(user);
     await user.type(within(limitedDialog2).getByLabelText(/限时任务标题/), 'Boss Hunt Sprint');
-    await user.click(within(limitedDialog2).getByRole('button', { name: /Counter Task 计次模式/ }));
+    await user.click(within(limitedDialog2).getByRole('button', { name: /计次模式/ }));
     const targetInput = within(limitedDialog2).getByLabelText(/目标次数/);
     await user.clear(targetInput);
     await user.type(targetInput, '3');
@@ -171,79 +171,79 @@ describe('Ticket 04 — Category Filter Pills, Drag-and-Drop Reordering & Two-Gr
     const { unmount } = render(<App env={env} />);
 
     // Add 3 Recurring Tasks in distinct categories + 1 Limited-Time Event Task
-    await addQuickDailyTask(user, 'Radar Tasks');
+    await addQuickDailyTask(user, '雷达任务');
 
     let dialog = await openCreateRecurringModal(user);
-    await user.type(within(dialog).getByLabelText(/任务标题/), 'VIP Store');
+    await user.type(within(dialog).getByLabelText(/任务标题/), 'VIP 商店');
     await user.click(within(dialog).getByRole('button', { name: /商店兑换/ }));
     await user.click(within(dialog).getByRole('button', { name: /创建周期任务/ }));
 
     dialog = await openCreateRecurringModal(user);
-    await user.type(within(dialog).getByLabelText(/任务标题/), 'Storm Arena');
+    await user.type(within(dialog).getByLabelText(/任务标题/), '风暴竞技场');
     await user.click(within(dialog).getByRole('button', { name: /竞技场/ }));
     await user.click(within(dialog).getByRole('button', { name: /创建周期任务/ }));
 
     dialog = await openCreateLimitedModal(user);
-    await user.type(within(dialog).getByLabelText(/限时任务标题/), 'Event Sprint');
+    await user.type(within(dialog).getByLabelText(/限时任务标题/), '活动冲刺');
     await user.click(within(dialog).getByRole('button', { name: /创建限时任务/ }));
 
     const checklist = screen.getByLabelText('每日任务清单');
     const progressSection = screen.getByLabelText('今日进度总览');
     expect(within(progressSection).getByText('0 / 4')).toBeInTheDocument();
 
-    // Filter by '商店兑换' pill -> only VIP Store shown, progress bar still shows 0 / 4
+    // Filter by '商店兑换' pill -> only VIP 商店 shown, progress bar still shows 0 / 4
     const filterGroup = screen.getByRole('group', { name: '任务分类筛选' });
     await user.click(within(filterGroup).getByRole('button', { name: /商店兑换/ }));
     expect(within(checklist).getAllByRole('listitem')).toHaveLength(1);
-    expect(within(checklist).getByText('VIP Store')).toBeInTheDocument();
-    expect(within(checklist).queryByText('Radar Tasks')).not.toBeInTheDocument();
+    expect(within(checklist).getByText('VIP 商店')).toBeInTheDocument();
+    expect(within(checklist).queryByText('雷达任务')).not.toBeInTheDocument();
     expect(within(progressSection).getByText('0 / 4')).toBeInTheDocument();
 
-    // Reset filter back to 全部 -> all 4 shown in Pending group (Event Sprint pinned first)
+    // Reset filter back to 全部 -> all 4 shown in Pending group (活动冲刺 pinned first)
     await user.click(within(filterGroup).getByRole('button', { name: /全部/ }));
     let items = within(checklist).getAllByRole('listitem');
     expect(items).toHaveLength(4);
-    expect(within(items[0]).getByText('Event Sprint')).toBeInTheDocument();
-    expect(within(items[1]).getByText('Radar Tasks')).toBeInTheDocument();
-    expect(within(items[2]).getByText('VIP Store')).toBeInTheDocument();
-    expect(within(items[3]).getByText('Storm Arena')).toBeInTheDocument();
+    expect(within(items[0]).getByText('活动冲刺')).toBeInTheDocument();
+    expect(within(items[1]).getByText('雷达任务')).toBeInTheDocument();
+    expect(within(items[2]).getByText('VIP 商店')).toBeInTheDocument();
+    expect(within(items[3]).getByText('风暴竞技场')).toBeInTheDocument();
 
-    // Drag Storm Arena (items[3]) onto Radar Tasks (items[1]) -> [Event Sprint, Storm Arena, Radar Tasks, VIP Store]
+    // Drag 风暴竞技场 (items[3]) onto 雷达任务 (items[1]) -> [活动冲刺, 风暴竞技场, 雷达任务, VIP 商店]
     fireEvent.dragStart(items[3]);
     fireEvent.dragOver(items[1]);
     fireEvent.drop(items[1]);
     fireEvent.dragEnd(items[3]);
 
     items = within(checklist).getAllByRole('listitem');
-    expect(within(items[0]).getByText('Event Sprint')).toBeInTheDocument();
-    expect(within(items[1]).getByText('Storm Arena')).toBeInTheDocument();
-    expect(within(items[2]).getByText('Radar Tasks')).toBeInTheDocument();
-    expect(within(items[3]).getByText('VIP Store')).toBeInTheDocument();
+    expect(within(items[0]).getByText('活动冲刺')).toBeInTheDocument();
+    expect(within(items[1]).getByText('风暴竞技场')).toBeInTheDocument();
+    expect(within(items[2]).getByText('雷达任务')).toBeInTheDocument();
+    expect(within(items[3]).getByText('VIP 商店')).toBeInTheDocument();
 
-    // Complete Storm Arena -> moves to Completed group below Pending group automatically
-    await user.click(screen.getByRole('checkbox', { name: 'Storm Arena' }));
+    // Complete 风暴竞技场 -> moves to Completed group below Pending group automatically
+    await user.click(screen.getByRole('checkbox', { name: '风暴竞技场' }));
     const pendingList = screen.getByRole('region', { name: '待完成任务' });
     const completedList = screen.getByRole('region', { name: '已完成任务' });
     expect(within(pendingList).getAllByRole('listitem')).toHaveLength(3);
-    expect(within(completedList).getByText('Storm Arena')).toBeInTheDocument();
+    expect(within(completedList).getByText('风暴竞技场')).toBeInTheDocument();
 
-    // Uncheck Storm Arena -> returns to its exact manual order slot ([Event Sprint, Storm Arena, Radar Tasks, VIP Store])!
-    await user.click(screen.getByRole('checkbox', { name: 'Storm Arena' }));
+    // Uncheck 风暴竞技场 -> returns to its exact manual order slot ([活动冲刺, 风暴竞技场, 雷达任务, VIP 商店])!
+    await user.click(screen.getByRole('checkbox', { name: '风暴竞技场' }));
     expect(screen.queryByRole('region', { name: '已完成任务' })).not.toBeInTheDocument();
     items = within(checklist).getAllByRole('listitem');
-    expect(within(items[0]).getByText('Event Sprint')).toBeInTheDocument();
-    expect(within(items[1]).getByText('Storm Arena')).toBeInTheDocument();
-    expect(within(items[2]).getByText('Radar Tasks')).toBeInTheDocument();
-    expect(within(items[3]).getByText('VIP Store')).toBeInTheDocument();
+    expect(within(items[0]).getByText('活动冲刺')).toBeInTheDocument();
+    expect(within(items[1]).getByText('风暴竞技场')).toBeInTheDocument();
+    expect(within(items[2]).getByText('雷达任务')).toBeInTheDocument();
+    expect(within(items[3]).getByText('VIP 商店')).toBeInTheDocument();
 
     // Reload app -> manual order persists cleanly per Profile
     unmount();
     render(<App env={env} />);
     const reloadedItems = within(screen.getByLabelText('每日任务清单')).getAllByRole('listitem');
-    expect(within(reloadedItems[0]).getByText('Event Sprint')).toBeInTheDocument();
-    expect(within(reloadedItems[1]).getByText('Storm Arena')).toBeInTheDocument();
-    expect(within(reloadedItems[2]).getByText('Radar Tasks')).toBeInTheDocument();
-    expect(within(reloadedItems[3]).getByText('VIP Store')).toBeInTheDocument();
+    expect(within(reloadedItems[0]).getByText('活动冲刺')).toBeInTheDocument();
+    expect(within(reloadedItems[1]).getByText('风暴竞技场')).toBeInTheDocument();
+    expect(within(reloadedItems[2]).getByText('雷达任务')).toBeInTheDocument();
+    expect(within(reloadedItems[3]).getByText('VIP 商店')).toBeInTheDocument();
   });
 });
 
@@ -265,7 +265,7 @@ describe('Ticket 04 — Rolling 7-Day Completion History Modal, Streak Summary &
 
     const dialog = await openCreateLimitedModal(user);
     await user.type(within(dialog).getByLabelText(/限时任务标题/), 'Festival Milestone');
-    await user.click(within(dialog).getByRole('button', { name: /Counter Task 计次模式/ }));
+    await user.click(within(dialog).getByRole('button', { name: /计次模式/ }));
     const targetInput = within(dialog).getByLabelText(/目标次数/);
     await user.clear(targetInput);
     await user.type(targetInput, '5');

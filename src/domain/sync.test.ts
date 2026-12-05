@@ -131,7 +131,7 @@ describe('Ticket 08 — Sync Credentials, Payload Sanitization & JSON Backup', (
     expect(okResult.ok).toBe(true);
     if (okResult.ok) {
       expect(okResult.state.profiles).toHaveLength(2);
-      expect(okResult.state.profiles[0].tasks[0].title).toBe('Radar Tasks');
+      expect(okResult.state.profiles[0].tasks[0].title).toBe('雷达任务');
       expect(okResult.state.profiles[0].goals[0].title).toBe('Adam 5★');
       expect(okResult.state.profiles[1].homeServerId).toBe(208);
     }

@@ -187,7 +187,7 @@ export function parseSyncedStateJson(
   if (!Array.isArray(parsed.profiles) || parsed.profiles.length === 0) {
     return {
       ok: false,
-      error: '备份文件格式无效：缺少至少一个有效的 Profile 数据。',
+      error: '备份文件格式无效：缺少至少一个有效的角色档案数据。',
     };
   }
 
@@ -197,7 +197,7 @@ export function parseSyncedStateJson(
   if (!sanitized) {
     return {
       ok: false,
-      error: '备份文件中的 Profile 数据已损坏或无法识别。',
+      error: '备份文件中的角色档案数据已损坏或无法识别。',
     };
   }
 

@@ -10,6 +10,35 @@ export async function openTopModal(
   return screen.getByRole('dialog');
 }
 
+export async function openProfileMenu(user: UserEvent) {
+  await user.click(screen.getByTestId('active-profile-capsule'));
+  return screen.getByRole('menu', { name: '切换角色档案' });
+}
+
+export async function switchProfileFromHeader(
+  user: UserEvent,
+  profileName: string,
+) {
+  const menu = await openProfileMenu(user);
+  await user.click(
+    within(menu).getByRole('menuitemradio', {
+      name: new RegExp(`切换到角色档案 ${profileName}`),
+    }),
+  );
+}
+
+export async function openCreateProfileFromHeader(user: UserEvent) {
+  const menu = await openProfileMenu(user);
+  await user.click(within(menu).getByRole('button', { name: '新建角色档案' }));
+  return screen.getByRole('dialog');
+}
+
+export async function openManageProfilesFromHeader(user: UserEvent) {
+  const menu = await openProfileMenu(user);
+  await user.click(within(menu).getByRole('button', { name: '管理角色档案' }));
+  return screen.getByRole('dialog');
+}
+
 export async function addQuickDailyTask(
   user: UserEvent,
   title: string,
@@ -50,7 +79,7 @@ export async function openTemplateImportFromHeader(user: UserEvent) {
 export async function openTaskPoolManagerFromHeader(user: UserEvent) {
   const addDialog = await openTopModal(user, '新增任务');
   await user.click(
-    within(addDialog).getByRole('button', { name: '管理 Task Pool' }),
+    within(addDialog).getByRole('button', { name: '管理公共任务池' }),
   );
   return screen.getByRole('dialog');
 }

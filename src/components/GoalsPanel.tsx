@@ -193,7 +193,7 @@ function GoalCard({
                 <button
                   type="button"
                   aria-label={`重新打开 ${goal.title}`}
-                  title="重新打开为进行中 Goal"
+                  title="重新打开为进行中大目标"
                   onClick={() => onToggleCompleted(goal.id)}
                   className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--accent-cyan)] transition hover:brightness-110"
                 >
@@ -214,7 +214,7 @@ function GoalCard({
                   <button
                     type="button"
                     aria-label={`编辑 ${goal.title}`}
-                    title="编辑 Goal"
+                    title="编辑大目标"
                     onClick={() => onEdit(goal)}
                     className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--accent-cyan)]"
                   >
@@ -225,7 +225,7 @@ function GoalCard({
               <button
                 type="button"
                 aria-label={`删除 ${goal.title}`}
-                title="删除 Goal"
+                title="删除大目标"
                 onClick={() => onDelete(goal.id)}
                 className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--accent-rose-soft)] hover:text-[var(--accent-rose)]"
               >
@@ -510,7 +510,7 @@ export function GoalsPanel({
 
   return (
     <section
-      aria-label="长期大目标 Goals"
+      aria-label="长期大目标"
       className={
         inModal
           ? 'space-y-4'
@@ -531,7 +531,7 @@ export function GoalsPanel({
             </span>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span className="text-sm font-bold tracking-wide text-[var(--text-primary)]">
-                长期大目标 · Goals
+                长期大目标
               </span>
               <span className="rounded-full border border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[var(--accent-amber)]">
                 {activeGoals.length} 个进行中
@@ -578,14 +578,14 @@ export function GoalsPanel({
               className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-amber)] px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:brightness-110"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>新增 Goal</span>
+              <span>新增大目标</span>
             </button>
           </div>
 
           {activeGoals.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]/50 px-4 py-6 text-center">
               <p className="text-xs font-medium text-[var(--text-secondary)]">
-                当前 Profile 暂无进行中的长期 Goal
+                当前角色档案暂无进行中的长期大目标
               </p>
               <p className="mt-1 text-[11px] text-[var(--text-muted)]">
                 例如：将 Adam 升至 5★、攒满 T10 科技金币、总部升至 30 级

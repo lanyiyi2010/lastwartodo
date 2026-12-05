@@ -5,6 +5,8 @@ import {
   Hash,
   Image as ImageIcon,
   Link2,
+  Pause,
+  Play,
   Repeat,
   Shield,
   Sparkles,
@@ -67,6 +69,7 @@ interface RecurringTaskModalProps {
   cycleAnchorWeekStart: GameDay;
   compressAvatar: AvatarCompressorFn;
   onSubmit: (draft: RecurringTaskDraft) => void;
+  onTogglePause?: () => void;
   onClose: () => void;
 }
 
@@ -88,6 +91,7 @@ export function RecurringTaskModal({
   cycleAnchorWeekStart,
   compressAvatar,
   onSubmit,
+  onTogglePause,
   onClose,
 }: RecurringTaskModalProps) {
   const [title, setTitle] = useState('');
@@ -427,7 +431,7 @@ export function RecurringTaskModal({
     if (completionType === 'counter') {
       const parsedTarget = Number.parseInt(targetCountInput, 10);
       if (!Number.isInteger(parsedTarget) || parsedTarget < 1 || parsedTarget > 999) {
-        setFormError('Counter Task 目标次数必须为 1 ~ 999 之间的整数。');
+        setFormError('计次任务目标次数必须为 1 ~ 999 之间的整数。');
         return;
       }
       completionMode = { type: 'counter', targetCount: parsedTarget };
@@ -450,7 +454,7 @@ export function RecurringTaskModal({
         return;
       }
       if (!isValidGameDay(anchorGameDay)) {
-        setFormError('请填写有效的基准 Game Day 日期（YYYY-MM-DD）。');
+        setFormError('请填写有效的基准游戏日日期（YYYY-MM-DD）。');
         return;
       }
       recurrence = {
@@ -580,7 +584,7 @@ export function RecurringTaskModal({
                 className="text-base font-bold text-[var(--text-primary)]"
               >
                 {headingOverride ??
-                  (mode === 'edit' ? '编辑 Recurring Task' : '新建周期 / 计次任务')}
+                  (mode === 'edit' ? '编辑周期任务' : '新建周期 / 计次任务')}
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
                 周期预览：{formatRecurrenceSummary(previewRecurrence)}
@@ -616,7 +620,7 @@ export function RecurringTaskModal({
                 type="text"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="例如：Secret Tasks、Storm Arena、Honor Store"
+                placeholder="例如：秘密任务、风暴竞技场、荣耀商店"
                 className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-cyan)] focus:outline-none"
               />
             </div>
@@ -697,7 +701,7 @@ export function RecurringTaskModal({
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  Counter Task 计次模式
+                  计次模式
                 </button>
               </div>
             </div>
@@ -747,7 +751,7 @@ export function RecurringTaskModal({
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]"
               >
                 <Repeat className="h-3.5 w-3.5 text-[var(--accent-cyan)]" aria-hidden="true" />
-                <span>循环规则（基于 Game Day）</span>
+                <span>循环规则（基于游戏日）</span>
               </label>
               <select
                 id="task-recurrence-type"
@@ -757,12 +761,12 @@ export function RecurringTaskModal({
                 }
                 className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--accent-cyan)] focus:outline-none"
               >
-                <option value="daily">每日（Daily）</option>
-                <option value="weekdays">每周指定星期（Specific Weekdays）</option>
-                <option value="everyNDays">每隔 N 个 Game Day（含基准日）</option>
-                <option value="dayOfMonth">每月指定日期（Day of Month）</option>
-                <option value="lastDayOfMonth">每月最后一天（Last Day of Month）</option>
-                <option value="weekOfCycle">N 周循环第 K 周（Week K of N-Week Cycle）</option>
+                <option value="daily">每日</option>
+                <option value="weekdays">每周指定星期</option>
+                <option value="everyNDays">每隔 N 个游戏日（含基准日）</option>
+                <option value="dayOfMonth">每月指定日期</option>
+                <option value="lastDayOfMonth">每月最后一天</option>
+                <option value="weekOfCycle">N 周循环第 K 周</option>
               </select>
             </div>
 
@@ -814,7 +818,7 @@ export function RecurringTaskModal({
                     htmlFor="task-interval-days"
                     className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    间隔 Game Day 天数 (N)
+                    间隔游戏日天数 (N)
                   </label>
                   <input
                     id="task-interval-days"
@@ -831,7 +835,7 @@ export function RecurringTaskModal({
                     htmlFor="task-anchor-game-day"
                     className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    基准 Game Day
+                    基准游戏日
                   </label>
                   <input
                     id="task-anchor-game-day"
@@ -866,7 +870,7 @@ export function RecurringTaskModal({
 
             {recurrenceType === 'lastDayOfMonth' && (
               <p className="text-xs text-[var(--text-secondary)]">
-                自动兼容每月 28 / 29（闰年）/ 30 / 31 日（例如 Honor Store 每月最后一天清仓）。
+                自动兼容每月 28 / 29（闰年）/ 30 / 31 日（例如荣耀商店每月最后一天清仓）。
               </p>
             )}
 
@@ -907,7 +911,7 @@ export function RecurringTaskModal({
                       }}
                       className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--accent-cyan)]"
                     >
-                      3 周循环 (Storm Arena)
+                      3 周循环（风暴竞技场）
                     </button>
                     <button
                       type="button"
@@ -917,7 +921,7 @@ export function RecurringTaskModal({
                       }}
                       className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--accent-cyan)]"
                     >
-                      3 周循环第 2–3 周 (3v3 Brawl)
+                      3 周循环第 2–3 周（3v3 乱斗）
                     </button>
                   </div>
                 </div>
@@ -1068,7 +1072,7 @@ export function RecurringTaskModal({
             <label className="flex cursor-pointer items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
                 <Calendar className="h-3.5 w-3.5 text-[var(--accent-emerald)]" aria-hidden="true" />
-                <span>启用生效日期区间（Game Day）</span>
+                <span>启用生效日期区间（游戏日）</span>
               </span>
               <input
                 type="checkbox"
@@ -1310,10 +1314,10 @@ export function RecurringTaskModal({
                   htmlFor="recurring-capture-task-pool"
                   className="cursor-pointer text-xs font-semibold text-[var(--text-primary)]"
                 >
-                  同时收录到共享 Task Pool
+                  同时收录到公共任务池
                 </label>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  默认开启：切换其他 Profile 时可直接浏览并克隆独立副本，无需重复录入
+                  默认开启：切换其他角色档案时可直接浏览并克隆独立副本，无需重复录入
                 </p>
               </div>
               <input
@@ -1335,22 +1339,58 @@ export function RecurringTaskModal({
             </p>
           )}
 
-          <div className="flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
-            >
-              取消
-            </button>
-            <button
-              type="submit"
-              disabled={uploading}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-cyan)] px-4 py-2 text-xs font-semibold text-slate-950 transition hover:brightness-110 disabled:opacity-45"
-            >
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{mode === 'edit' ? '保存修改' : '创建周期任务'}</span>
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+            <div>
+              {mode === 'edit' && initialTask && onTogglePause && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTogglePause();
+                    onClose();
+                  }}
+                  aria-label={
+                    initialTask.paused
+                      ? `恢复启用 ${initialTask.title}`
+                      : `暂停 ${initialTask.title}`
+                  }
+                  className={
+                    initialTask.paused
+                      ? 'inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-emerald)]/45 bg-[var(--accent-emerald-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-emerald)] transition hover:brightness-110'
+                      : 'inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-amber)]/45 bg-[var(--accent-amber-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-amber)] transition hover:brightness-110'
+                  }
+                >
+                  {initialTask.paused ? (
+                    <>
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>恢复启用</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>暂停任务</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={uploading}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-cyan)] px-4 py-2 text-xs font-semibold text-slate-950 transition hover:brightness-110 disabled:opacity-45"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{mode === 'edit' ? '保存修改' : '创建周期任务'}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>

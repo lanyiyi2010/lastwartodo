@@ -260,7 +260,7 @@ export function LimitedTimeTaskModal({
     if (completionType === 'counter') {
       const parsedTarget = Number.parseInt(targetCountInput, 10);
       if (!Number.isInteger(parsedTarget) || parsedTarget < 1 || parsedTarget > 999) {
-        setFormError('Counter Task 目标次数必须为 1 ~ 999 之间的整数。');
+        setFormError('计次任务目标次数必须为 1 ~ 999 之间的整数。');
         return;
       }
       completionMode = { type: 'counter', targetCount: parsedTarget };
@@ -337,8 +337,8 @@ export function LimitedTimeTaskModal({
                 <span>
                   {headingOverride ??
                     (mode === 'edit'
-                      ? '编辑 Limited-Time Event Task'
-                      : '新建限时活动任务（Limited-Time Event Task）')}
+                      ? '编辑限时活动任务'
+                      : '新建限时活动任务')}
                 </span>
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
@@ -533,7 +533,7 @@ export function LimitedTimeTaskModal({
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  Counter Task 计次模式
+                  计次模式
                 </button>
               </div>
             </div>
@@ -771,10 +771,10 @@ export function LimitedTimeTaskModal({
                   htmlFor="limited-capture-task-pool"
                   className="cursor-pointer text-xs font-semibold text-[var(--text-primary)]"
                 >
-                  同时收录到共享 Task Pool
+                  同时收录到公共任务池
                 </label>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  默认开启：切换其他 Profile 时可直接导入该限时活动，无需重复录入
+                  默认开启：切换其他角色档案时可直接导入该限时活动，无需重复录入
                 </p>
               </div>
               <input

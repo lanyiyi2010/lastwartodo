@@ -6,7 +6,12 @@ import { AVATAR_MAX_BYTES, estimateDataUrlByteSize } from './domain/avatar';
 import { STORAGE_KEY } from './domain/store';
 import type { AppState } from './domain/types';
 import { createTestEnvironment } from './test/environment';
-import { addQuickDailyTask, openTopModal } from './test/uiHelpers';
+import {
+  addQuickDailyTask,
+  openCreateProfileFromHeader,
+  openTopModal,
+  switchProfileFromHeader,
+} from './test/uiHelpers';
 
 describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
   it('hides Goals behind the top-bar button by default, opens directly expanded in a modal, supports milestone Goal CRUD, and never alters the daily progress bar', async () => {
@@ -38,7 +43,7 @@ describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
 
     // Create a simple milestone Goal (progress mode: none)
     await user.click(
-      within(goalsRegion).getByRole('button', { name: /新增 Goal/ }),
+      within(goalsRegion).getByRole('button', { name: /新增大目标/ }),
     );
     const dialog = screen.getByRole('dialog', { name: /新增长期大目标/ });
 
@@ -50,7 +55,7 @@ describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
       within(dialog).getByLabelText(/目标备注/),
       '特种部队科技冲满，优先金币攒够',
     );
-    await user.click(within(dialog).getByRole('button', { name: /保存 Goal/ }));
+    await user.click(within(dialog).getByRole('button', { name: /保存大目标/ }));
 
     // Goal appears with milestone badge, no numeric progressbar inside the Goal card, top button badge shows 1
     const topToolbar = screen.getByRole('toolbar', { name: '顶部功能快捷栏' });
@@ -123,7 +128,7 @@ describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
 
     // 1) Create numeric Goal with compressed local image upload
     await user.click(
-      within(goalsRegion).getByRole('button', { name: /新增 Goal/ }),
+      within(goalsRegion).getByRole('button', { name: /新增大目标/ }),
     );
     const numericDialog = screen.getByRole('dialog', { name: /新增长期大目标/ });
 
@@ -165,7 +170,7 @@ describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
     ).toBeInTheDocument();
 
     await user.click(
-      within(numericDialog).getByRole('button', { name: /保存 Goal/ }),
+      within(numericDialog).getByRole('button', { name: /保存大目标/ }),
     );
 
     // Verify numeric Goal renders with 240 / 500 碎片 (48%) and uploaded image
@@ -219,7 +224,7 @@ describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
 
     // 2) Create star rating Goal with external image URL
     await user.click(
-      within(goalsRegion).getByRole('button', { name: /新增 Goal/ }),
+      within(goalsRegion).getByRole('button', { name: /新增大目标/ }),
     );
     const starDialog = screen.getByRole('dialog', { name: /新增长期大目标/ });
 
@@ -248,7 +253,7 @@ describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
     );
 
     await user.click(
-      within(starDialog).getByRole('button', { name: /保存 Goal/ }),
+      within(starDialog).getByRole('button', { name: /保存大目标/ }),
     );
 
     expect(within(goalsRegion).getByText('3.5★ / 5★')).toBeInTheDocument();
@@ -325,7 +330,7 @@ describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
     const goalsRegion = within(goalsModal).getByRole('region', { name: /长期大目标/ });
 
     await user.click(
-      within(goalsRegion).getByRole('button', { name: /新增 Goal/ }),
+      within(goalsRegion).getByRole('button', { name: /新增大目标/ }),
     );
     const dialog = screen.getByRole('dialog', { name: /新增长期大目标/ });
     await user.type(within(dialog).getByLabelText(/目标标题/), '总部升至 30 级');
@@ -344,7 +349,7 @@ describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
 
     await user.type(within(dialog).getByLabelText(/目标日期/), '2026-07-20');
     await user.type(within(dialog).getByLabelText(/目标备注/), '缺钢材与金币');
-    await user.click(within(dialog).getByRole('button', { name: /保存 Goal/ }));
+    await user.click(within(dialog).getByRole('button', { name: /保存大目标/ }));
 
     // Complete & archive Goal -> active drops to 0, archived drawer appears, daily progress bar stays 0 / 1
     await user.click(
@@ -375,10 +380,9 @@ describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
 
     // Close modal, create a second Profile -> Goals strictly isolated
     await user.click(within(goalsModal).getByRole('button', { name: '关闭长期目标' }));
-    await user.click(screen.getByRole('button', { name: '新建 Profile' }));
-    const profileDialog = screen.getByRole('dialog');
-    await user.type(within(profileDialog).getByLabelText(/Profile 名称/), '二服小号');
-    await user.type(within(profileDialog).getByLabelText(/所在 Server 编号/), '208');
+    const profileDialog = await openCreateProfileFromHeader(user);
+    await user.type(within(profileDialog).getByLabelText(/角色档案名称/), '二服小号');
+    await user.type(within(profileDialog).getByLabelText(/所在服务器编号/), '208');
     await user.click(within(profileDialog).getByRole('button', { name: '创建并切换' }));
 
     const altGoalsModal = await openTopModal(user, '长期目标');
@@ -388,7 +392,7 @@ describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
     ).not.toBeInTheDocument();
 
     await user.click(
-      within(altGoalsRegion).getByRole('button', { name: /新增 Goal/ }),
+      within(altGoalsRegion).getByRole('button', { name: /新增大目标/ }),
     );
     const altGoalDialog = screen.getByRole('dialog', { name: /新增长期大目标/ });
     await user.type(
@@ -396,7 +400,7 @@ describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
       '小号科技冲 T9',
     );
     await user.click(
-      within(altGoalDialog).getByRole('button', { name: /保存 Goal/ }),
+      within(altGoalDialog).getByRole('button', { name: /保存大目标/ }),
     );
     expect(
       within(altGoalsRegion).getByText('小号科技冲 T9'),
@@ -404,9 +408,7 @@ describe('Ticket 06 — Long-Term Goals Modal (Top Bar Trigger)', () => {
     await user.click(within(altGoalsModal).getByRole('button', { name: '关闭长期目标' }));
 
     // Switch back to Main Profile -> Main's Goal intact, Alt's Goal hidden
-    await user.click(
-      screen.getByRole('button', { name: '切换到 Profile 主号指挥官' }),
-    );
+    await switchProfileFromHeader(user, '主号指挥官');
 
     // Complete today's daily task (1/1 = 100%), then cross UTC-2 Game Day rollover
     await user.click(screen.getByRole('checkbox', { name: /Radar Tasks/ }));

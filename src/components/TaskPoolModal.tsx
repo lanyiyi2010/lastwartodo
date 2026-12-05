@@ -165,7 +165,7 @@ export function TaskPoolModal({
       <RecurringTaskModal
         open
         mode="edit"
-        headingOverride="编辑 Task Pool 周期任务条目"
+        headingOverride="编辑公共任务池周期任务条目"
         initialTask={poolItemToEditableRecurringTask(editingItem)}
         currentGameDay={currentGameDay}
         now={now}
@@ -185,7 +185,7 @@ export function TaskPoolModal({
       <LimitedTimeTaskModal
         open
         mode="edit"
-        headingOverride="编辑 Task Pool 限时活动条目"
+        headingOverride="编辑公共任务池限时活动条目"
         initialTask={poolItemToEditableLimitedTask(editingItem)}
         now={now}
         localTimeZone={localTimeZone}
@@ -221,10 +221,10 @@ export function TaskPoolModal({
                 id="task-pool-modal-heading"
                 className="text-base font-bold text-[var(--text-primary)]"
               >
-                共享 Task Pool 管理
+                公共任务池管理
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                共 {taskPool.length} 项共享定义 · 编辑或删除任务池条目不会影响各 Profile 已导入的独立副本
+                共 {taskPool.length} 项共享定义 · 编辑或删除任务池条目不会影响各角色档案已导入的独立副本
               </p>
             </div>
           </div>
@@ -285,7 +285,7 @@ export function TaskPoolModal({
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {taskPool.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[var(--border-subtle)] px-4 py-12 text-center text-xs text-[var(--text-muted)]">
-              任务池目前为空。在任意 Profile 新建周期任务或限时活动任务时，系统会自动收录其定义到任务池。
+              任务池目前为空。在任意角色档案新建周期任务或限时活动任务时，系统会自动收录其定义到任务池。
             </div>
           ) : filteredItems.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[var(--border-subtle)] px-4 py-10 text-center text-xs text-[var(--text-muted)]">

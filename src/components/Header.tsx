@@ -1,5 +1,7 @@
 import {
   BarChart3,
+  Check,
+  ChevronDown,
   Clock,
   Flag,
   Moon,
@@ -13,6 +15,7 @@ import {
   Sun,
   Timer,
 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { formatServerLabel } from '../domain/avatar';
 import type { GameDaySnapshot } from '../domain/schedule';
 import type { SyncStatus } from '../domain/sync';
@@ -67,6 +70,37 @@ export function Header({
   const syncIndicator = getSyncStatusMeta(syncStatus);
   const SyncIcon = syncIndicator.Icon;
 
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        profileMenuContainerRef.current &&
+        !profileMenuContainerRef.current.contains(event.target as Node)
+      ) {
+        setProfileMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setProfileMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [profileMenuOpen]);
+
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 backdrop-blur-md">
       <div className="mx-auto max-w-5xl px-4 py-3 sm:px-6">
@@ -80,7 +114,7 @@ export function Header({
                 Last War Todo
               </h1>
               <p className="text-xs text-[var(--text-muted)]">
-                Game Day {snapshot.gameDay}
+                游戏日 {snapshot.gameDay}
                 {resetOffsetMinutes !== 0
                   ? ` · 偏移 ${resetOffsetMinutes > 0 ? '+' : ''}${resetOffsetMinutes}m`
                   : ''}
@@ -88,50 +122,185 @@ export function Header({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenSyncBackup}
-              aria-label={`云同步状态：${syncIndicator.label}`}
-              title={`云端同步与备份（${syncIndicator.label}）`}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition ${syncIndicator.buttonClassName}`}
-            >
-              <SyncIcon
-                className={`h-3.5 w-3.5 ${syncIndicator.spin ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              <span>{syncIndicator.label}</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Compact Active Profile Dropdown Switcher */}
+            <div ref={profileMenuContainerRef} className="relative">
+              <button
+                type="button"
+                data-testid="active-profile-capsule"
+                aria-haspopup="menu"
+                aria-expanded={profileMenuOpen}
+                aria-label={`当前角色档案：${activeProfile.name}${activeProfile.homeServerId !== undefined ? ` ${formatServerLabel(activeProfile.homeServerId)}` : ''}`}
+                onClick={() => setProfileMenuOpen((prev) => !prev)}
+                className="inline-flex h-9 max-w-[16rem] items-center gap-2 rounded-full border border-[var(--accent-cyan)]/60 bg-[var(--accent-cyan-soft)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)] shadow-xs transition hover:border-[var(--accent-cyan)] hover:brightness-105"
+              >
+                <ProfileAvatarBadge
+                  avatar={activeProfile.avatar}
+                  name={activeProfile.name}
+                  size="xs"
+                />
+                <span className="max-w-[7.5rem] truncate">{activeProfile.name}</span>
+                {activeProfile.homeServerId !== undefined && (
+                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--bg-surface)]/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-cyan)]">
+                    <Server className="h-2.5 w-2.5" aria-hidden="true" />
+                    {formatServerLabel(activeProfile.homeServerId)}
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)] transition-transform ${
+                    profileMenuOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
 
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={theme === 'dark' ? '切换浅色模式' : '切换暗黑战术模式'}
-              title={theme === 'dark' ? '切换浅色模式' : '切换暗黑战术模式'}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--border-accent)] hover:bg-[var(--bg-surface-hover)]"
-            >
-              {theme === 'dark' ? (
-                <>
-                  <Sun className="h-4 w-4 text-[var(--accent-amber)]" aria-hidden="true" />
-                  <span className="hidden sm:inline">浅色</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="h-4 w-4 text-[var(--accent-cyan)]" aria-hidden="true" />
-                  <span className="hidden sm:inline">暗黑</span>
-                </>
+              {profileMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="切换角色档案"
+                  className="tactical-card absolute right-0 z-40 mt-2 w-64 rounded-2xl p-2 shadow-2xl"
+                >
+                  <div className="max-h-64 space-y-1 overflow-y-auto">
+                    {profiles.map((profile) => {
+                      const isActive = profile.id === activeProfile.id;
+                      return (
+                        <button
+                          key={profile.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={isActive}
+                          aria-label={
+                            isActive
+                              ? `当前角色档案：${profile.name}${profile.homeServerId !== undefined ? ` ${formatServerLabel(profile.homeServerId)}` : ''}`
+                              : `切换到角色档案 ${profile.name}`
+                          }
+                          onClick={() => {
+                            if (!isActive) {
+                              onSwitchProfile(profile.id);
+                            }
+                            setProfileMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
+                            isActive
+                              ? 'bg-[var(--accent-cyan-soft)] font-bold text-[var(--text-primary)]'
+                              : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          <span className="flex min-w-0 flex-1 items-center gap-2">
+                            <ProfileAvatarBadge
+                              avatar={profile.avatar}
+                              name={profile.name}
+                              size="xs"
+                            />
+                            <span className="truncate">{profile.name}</span>
+                            {profile.homeServerId !== undefined && (
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                                  isActive
+                                    ? 'bg-[var(--bg-surface)]/80 text-[var(--accent-cyan)]'
+                                    : 'bg-[var(--bg-surface-elevated)] text-[var(--text-muted)]'
+                                }`}
+                              >
+                                <Server className="h-2.5 w-2.5" aria-hidden="true" />
+                                {formatServerLabel(profile.homeServerId)}
+                              </span>
+                            )}
+                          </span>
+                          {isActive && (
+                            <Check
+                              className="h-3.5 w-3.5 shrink-0 text-[var(--accent-emerald)]"
+                              strokeWidth={2.5}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-2 flex items-center justify-end gap-1.5 border-t border-[var(--border-subtle)] pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        onOpenCreateProfile();
+                      }}
+                      aria-label="新建角色档案"
+                      title="新建角色档案"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--accent-cyan)] transition hover:bg-[var(--accent-cyan-soft)]"
+                    >
+                      <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        onOpenManageProfiles();
+                      }}
+                      aria-label="管理角色档案"
+                      title="管理与编辑角色档案"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+                    >
+                      <SlidersHorizontal
+                        className="h-4 w-4"
+                        strokeWidth={2.25}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+                </div>
               )}
-            </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              aria-label="打开设置"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--border-accent)] hover:bg-[var(--bg-surface-hover)]"
-            >
-              <Settings className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
-              <span>设置</span>
-            </button>
+            {/* Frameless Icon-Only Utility Buttons */}
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={onOpenSyncBackup}
+                aria-label={`云同步状态：${syncIndicator.label}`}
+                title={`云端同步与备份（${syncIndicator.label}）`}
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-xl transition ${syncIndicator.iconClassName}`}
+              >
+                <SyncIcon
+                  className={`h-5 w-5 ${syncIndicator.spin ? 'animate-spin' : ''}`}
+                  strokeWidth={2.25}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={theme === 'dark' ? '切换浅色模式' : '切换暗黑战术模式'}
+                title={theme === 'dark' ? '切换浅色模式' : '切换暗黑战术模式'}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl transition hover:bg-[var(--bg-surface-hover)]"
+              >
+                {theme === 'dark' ? (
+                  <Sun
+                    className="h-5 w-5 text-[var(--accent-amber)]"
+                    strokeWidth={2.25}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Moon
+                    className="h-5 w-5 text-[var(--accent-cyan)]"
+                    strokeWidth={2.25}
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                aria-label="打开设置"
+                title="打开设置"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+              >
+                <Settings className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -228,97 +397,15 @@ export function Header({
           </button>
         </div>
 
-        {/* Prominent Profile Switcher Capsule Bar */}
-        <nav
-          aria-label="Profile 切换栏"
-          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]/90 px-2.5 py-2"
-        >
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            {profiles.map((profile) => {
-              const isActive = profile.id === activeProfile.id;
-              return (
-                <button
-                  key={profile.id}
-                  type="button"
-                  data-testid={isActive ? 'active-profile-capsule' : undefined}
-                  aria-current={isActive ? 'true' : undefined}
-                  aria-label={
-                    isActive
-                      ? `当前 Profile：${profile.name}${profile.homeServerId !== undefined ? ` ${formatServerLabel(profile.homeServerId)}` : ''}`
-                      : `切换到 Profile ${profile.name}`
-                  }
-                  onClick={() => {
-                    if (isActive) {
-                      onOpenManageProfiles();
-                    } else {
-                      onSwitchProfile(profile.id);
-                    }
-                  }}
-                  className={`inline-flex max-w-full items-center gap-2 rounded-full border px-2.5 py-1 text-xs transition ${
-                    isActive
-                      ? 'border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] font-bold text-[var(--text-primary)] shadow-xs'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] font-medium text-[var(--text-secondary)] hover:border-[var(--border-accent)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <ProfileAvatarBadge
-                    avatar={profile.avatar}
-                    name={profile.name}
-                    size="xs"
-                  />
-                  <span className="max-w-[10rem] truncate">{profile.name}</span>
-                  {profile.homeServerId !== undefined && (
-                    <span
-                      className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                        isActive
-                          ? 'bg-[var(--bg-surface)]/80 text-[var(--accent-cyan)]'
-                          : 'bg-[var(--bg-surface-elevated)] text-[var(--text-muted)]'
-                      }`}
-                    >
-                      <Server className="h-2.5 w-2.5" aria-hidden="true" />
-                      {formatServerLabel(profile.homeServerId)}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onOpenCreateProfile}
-              aria-label="新建 Profile"
-              className="inline-flex h-8 items-center gap-1 rounded-full border border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] px-2.5 text-xs font-semibold text-[var(--accent-cyan)] transition hover:brightness-110"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>新建</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenManageProfiles}
-              aria-label="管理 Profiles"
-              className="inline-flex h-8 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-accent)] hover:text-[var(--text-primary)]"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>管理</span>
-            </button>
-          </div>
-        </nav>
-
+        {/* Compact Single-Row Time Cards */}
         <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div
             aria-label="服务器时间"
             className="tactical-card-elevated flex items-center justify-between rounded-xl px-3.5 py-2.5"
           >
-            <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-cyan)]">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Server Time (UTC-2)</span>
-              </div>
-              <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                服务器日期 {snapshot.serverDateFormatted}
-              </div>
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--accent-cyan)]">
+              <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>服务器时间 (UTC-2)</span>
             </div>
             <div className="font-mono text-lg font-bold tabular-nums text-[var(--text-primary)]">
               {snapshot.serverTimeFormatted}
@@ -329,14 +416,9 @@ export function Header({
             aria-label="本地时间"
             className="tactical-card-elevated flex items-center justify-between rounded-xl px-3.5 py-2.5"
           >
-            <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>本地时间 ({snapshot.localTimeZoneLabel})</span>
-              </div>
-              <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                本地日期 {snapshot.localDateFormatted}
-              </div>
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--text-secondary)]">
+              <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>本地时间 ({snapshot.localTimeZoneLabel})</span>
             </div>
             <div className="font-mono text-lg font-bold tabular-nums text-[var(--text-primary)]">
               {snapshot.localTimeFormatted}
@@ -347,14 +429,9 @@ export function Header({
             aria-label="重置倒计时"
             className="flex items-center justify-between rounded-xl border border-[var(--accent-amber)]/30 bg-[var(--accent-amber-soft)] px-3.5 py-2.5"
           >
-            <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-amber)]">
-                <Timer className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>距下次 Game Day 重置</span>
-              </div>
-              <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                日界线 {snapshot.nextResetServerTimeLabel} 服 / {snapshot.nextResetLocalTimeLabel} 本地
-              </div>
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--accent-amber)]">
+              <Timer className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>距下次游戏日重置</span>
             </div>
             <div className="font-mono text-lg font-bold tabular-nums text-[var(--accent-amber)]">
               {snapshot.countdownFormatted}

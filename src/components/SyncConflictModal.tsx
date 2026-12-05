@@ -113,7 +113,7 @@ export function SyncConflictModal({
             </div>
             <dl className="mt-2.5 space-y-1 text-xs text-[var(--text-secondary)]">
               <div className="flex justify-between">
-                <dt>Profiles</dt>
+                <dt>角色档案</dt>
                 <dd className="font-mono font-semibold text-[var(--text-primary)]">
                   {localSummary.profileCount}
                 </dd>
@@ -125,13 +125,13 @@ export function SyncConflictModal({
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt>Goals</dt>
+                <dt>大目标</dt>
                 <dd className="font-mono font-semibold text-[var(--text-primary)]">
                   {localSummary.goalCount}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt>Task Pool / Templates</dt>
+                <dt>公共任务池 / 模板</dt>
                 <dd className="font-mono font-semibold text-[var(--text-primary)]">
                   {localSummary.taskPoolCount} / {localSummary.customTemplateCount}
                 </dd>
@@ -156,7 +156,7 @@ export function SyncConflictModal({
             </div>
             <dl className="mt-2.5 space-y-1 text-xs text-[var(--text-secondary)]">
               <div className="flex justify-between">
-                <dt>Profiles</dt>
+                <dt>角色档案</dt>
                 <dd className="font-mono font-semibold text-[var(--text-primary)]">
                   {remoteSummary.profileCount}
                 </dd>
@@ -168,13 +168,13 @@ export function SyncConflictModal({
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt>Goals</dt>
+                <dt>大目标</dt>
                 <dd className="font-mono font-semibold text-[var(--text-primary)]">
                   {remoteSummary.goalCount}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt>Task Pool / Templates</dt>
+                <dt>公共任务池 / 模板</dt>
                 <dd className="font-mono font-semibold text-[var(--text-primary)]">
                   {remoteSummary.taskPoolCount} / {remoteSummary.customTemplateCount}
                 </dd>
@@ -214,10 +214,10 @@ export function SyncConflictModal({
               )}
               <div>
                 <div className="text-xs font-bold text-[var(--text-primary)]">
-                  安全合并 (Safe Merge) · 推荐
+                  安全合并 · 推荐
                 </div>
                 <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                  按实体 ID 与更新时间确定性合并两侧所有 Profiles、任务、Goals、历史与服务器数据并推送至云端
+                  按实体 ID 与更新时间确定性合并两侧所有角色档案、任务、大目标、历史与服务器数据并推送至云端
                 </div>
               </div>
             </div>

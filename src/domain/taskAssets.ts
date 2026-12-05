@@ -76,7 +76,7 @@ export interface TacticalBadgeDefinition {
 export const TACTICAL_BADGES: readonly TacticalBadgeDefinition[] = [
   {
     id: 'secret-task',
-    label: 'Secret Tasks 密令',
+    label: '秘密任务密令',
     shortLabel: '秘密任务',
     accentClass: 'text-amber-600 dark:text-amber-300',
     bgClass: 'bg-amber-500/15',
@@ -84,7 +84,7 @@ export const TACTICAL_BADGES: readonly TacticalBadgeDefinition[] = [
   },
   {
     id: 'truck',
-    label: 'Truck 军用卡车',
+    label: '军用卡车',
     shortLabel: '卡车',
     accentClass: 'text-emerald-600 dark:text-emerald-300',
     bgClass: 'bg-emerald-500/15',
@@ -92,7 +92,7 @@ export const TACTICAL_BADGES: readonly TacticalBadgeDefinition[] = [
   },
   {
     id: 'radar',
-    label: 'Radar 雷达扫描',
+    label: '雷达扫描',
     shortLabel: '雷达',
     accentClass: 'text-cyan-600 dark:text-cyan-300',
     bgClass: 'bg-cyan-500/15',
@@ -100,23 +100,23 @@ export const TACTICAL_BADGES: readonly TacticalBadgeDefinition[] = [
   },
   {
     id: 'crystal-boss',
-    label: 'Crystal Boss 水晶首领',
-    shortLabel: '水晶 Boss',
+    label: '水晶首领',
+    shortLabel: '水晶首领',
     accentClass: 'text-sky-600 dark:text-sky-300',
     bgClass: 'bg-sky-500/15',
     borderClass: 'border-sky-500/40 dark:border-sky-400/40',
   },
   {
     id: 'code-boss',
-    label: 'Code Boss 生化核心',
-    shortLabel: 'Code Boss',
+    label: '代号首领',
+    shortLabel: '代号首领',
     accentClass: 'text-fuchsia-600 dark:text-fuchsia-300',
     bgClass: 'bg-fuchsia-500/15',
     borderClass: 'border-fuchsia-500/40 dark:border-fuchsia-400/40',
   },
   {
     id: 'doom-walker',
-    label: 'Doom Walker 末日行者',
+    label: '末日行者',
     shortLabel: '末日行者',
     accentClass: 'text-rose-600 dark:text-rose-300',
     bgClass: 'bg-rose-500/15',
@@ -124,7 +124,7 @@ export const TACTICAL_BADGES: readonly TacticalBadgeDefinition[] = [
   },
   {
     id: 'store',
-    label: 'Store 补给商店',
+    label: '补给商店',
     shortLabel: '商店',
     accentClass: 'text-teal-600 dark:text-teal-300',
     bgClass: 'bg-teal-500/15',
@@ -132,7 +132,7 @@ export const TACTICAL_BADGES: readonly TacticalBadgeDefinition[] = [
   },
   {
     id: 'arena',
-    label: 'Arena 竞技盾剑',
+    label: '竞技盾剑',
     shortLabel: '竞技场',
     accentClass: 'text-orange-600 dark:text-orange-300',
     bgClass: 'bg-orange-500/15',
@@ -140,7 +140,7 @@ export const TACTICAL_BADGES: readonly TacticalBadgeDefinition[] = [
   },
   {
     id: 'vs-duel',
-    label: 'VS Duel 联盟对决',
+    label: '联盟对决',
     shortLabel: 'VS 对决',
     accentClass: 'text-indigo-600 dark:text-indigo-300',
     bgClass: 'bg-indigo-500/15',
@@ -148,7 +148,7 @@ export const TACTICAL_BADGES: readonly TacticalBadgeDefinition[] = [
   },
   {
     id: 'arms-race',
-    label: 'Arms Race 军备竞赛',
+    label: '军备竞赛',
     shortLabel: '军备竞赛',
     accentClass: 'text-blue-600 dark:text-blue-300',
     bgClass: 'bg-blue-500/15',
@@ -156,7 +156,7 @@ export const TACTICAL_BADGES: readonly TacticalBadgeDefinition[] = [
   },
   {
     id: 'shiny-star',
-    label: 'Shiny Task 闪亮星徽',
+    label: '闪亮星徽',
     shortLabel: '闪亮任务',
     accentClass: 'text-yellow-600 dark:text-yellow-300',
     bgClass: 'bg-yellow-500/15',
@@ -164,7 +164,7 @@ export const TACTICAL_BADGES: readonly TacticalBadgeDefinition[] = [
   },
   {
     id: 'stamina',
-    label: 'Free Stamina 战术体力',
+    label: '战术体力',
     shortLabel: '体力',
     accentClass: 'text-lime-600 dark:text-lime-300',
     bgClass: 'bg-lime-500/15',

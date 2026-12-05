@@ -397,7 +397,7 @@ export function App({ env, onLockAccessGate }: AppProps) {
         setActiveConflict(null);
         setConflictModalOpen(false);
         setSyncStatus('synced');
-        setSyncFeedbackMessage('已完成安全合并 (Safe Merge) 并同步至 Secret Gist。');
+        setSyncFeedbackMessage('已完成安全合并并同步至 Secret Gist。');
         if (hasMidSyncLocalEdits) {
           pendingAutoSyncRef.current = true;
         }
@@ -512,7 +512,7 @@ export function App({ env, onLockAccessGate }: AppProps) {
     const summary = summarizeAppStateForSync(importedState);
     return {
       ok: true,
-      summary: `已恢复 ${summary.profileCount} 个 Profile、${summary.taskCount} 项任务、${summary.goalCount} 个 Goal`,
+      summary: `已恢复 ${summary.profileCount} 个角色档案、${summary.taskCount} 项任务、${summary.goalCount} 个大目标`,
     };
   };
 
@@ -828,7 +828,7 @@ export function App({ env, onLockAccessGate }: AppProps) {
       <AppModal
         open={activeTopModal === 'history'}
         title="近 7 天完成率趋势"
-        subtitle={`${activeProfile.name} · 跨 Game Day (UTC-2) 自动归档`}
+        subtitle={`${activeProfile.name} · 跨游戏日 (UTC-2) 自动归档`}
         icon={
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]">
             <BarChart3 className="h-5 w-5" aria-hidden="true" />
@@ -914,7 +914,7 @@ export function App({ env, onLockAccessGate }: AppProps) {
       {/* Top Modal 3: Long-Term Goals */}
       <AppModal
         open={activeTopModal === 'goals'}
-        title="长期大目标 · Goals"
+        title="长期大目标"
         subtitle={`${activeProfile.name} · 独立追踪长期养成目标，不计入每日进度条`}
         icon={
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]">
@@ -1007,6 +1007,16 @@ export function App({ env, onLockAccessGate }: AppProps) {
             );
           }
         }}
+        onTogglePause={
+          recurringModalState.mode === 'edit' && recurringModalState.taskId
+            ? () => {
+                const targetTaskId = recurringModalState.taskId!;
+                applyMutation((prev, currentNow) =>
+                  toggleTaskPaused(prev, targetTaskId, currentNow),
+                );
+              }
+            : undefined
+        }
         onClose={() =>
           setRecurringModalState((prev) => ({ ...prev, open: false, taskId: null }))
         }

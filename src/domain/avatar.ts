@@ -189,7 +189,7 @@ export function parseServerId(raw: string | number | undefined | null): number |
 }
 
 export function formatServerLabel(serverId: number): string {
-  return `State#${serverId}`;
+  return `#${serverId}`;
 }
 
 export interface ImageDimensions {

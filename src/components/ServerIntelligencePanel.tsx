@@ -77,9 +77,9 @@ const SHINY_OFFSET_OPTIONS: readonly {
   label: string;
   sublabel: string;
 }[] = [
-  { offset: 0, label: '今日 (Today)', sublabel: '今天有 Shiny Tasks' },
-  { offset: 1, label: '明天 (Tomorrow)', sublabel: '明天触发 Shiny Tasks' },
-  { offset: 2, label: '后天 (In 2 days)', sublabel: '后天触发 Shiny Tasks' },
+  { offset: 0, label: '今日', sublabel: '今天有闪亮任务' },
+  { offset: 1, label: '明天', sublabel: '明天触发闪亮任务' },
+  { offset: 2, label: '后天', sublabel: '后天触发闪亮任务' },
 ];
 
 function formatSyncTimestamp(iso: string, localTimeZone?: string): string {
@@ -301,7 +301,7 @@ export function ServerIntelligencePanel({
     event.preventDefault();
     const serverId = parseServerId(calibrationServerInput);
     if (serverId === undefined) {
-      setCalibrationError('请输入有效的服务器编号（例如 105 或 State#105）。');
+      setCalibrationError('请输入有效的服务器编号（例如 105 或 #105）。');
       return;
     }
 
@@ -334,7 +334,7 @@ export function ServerIntelligencePanel({
       SHINY_OFFSET_OPTIONS.find((opt) => opt.offset === calibrationShinyOffset)?.label ??
       '';
     setCalibrationNotice(
-      `已保存 ${formatServerLabel(serverId)} 的 Shiny Task 校准（${label}），优先于同步数据。`,
+      `已保存 ${formatServerLabel(serverId)} 的闪亮任务校准（${label}），优先于同步数据。`,
     );
   };
 
@@ -639,8 +639,8 @@ export function ServerIntelligencePanel({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                    本服情报 · Home Server
+                  <h3 className="text-xs font-bold tracking-wider text-[var(--text-secondary)]">
+                    本服情报
                   </h3>
                   {homeSnapshot && (
                     <span className="font-mono text-xs font-bold text-[var(--accent-cyan)]">
@@ -678,11 +678,11 @@ export function ServerIntelligencePanel({
                 <div className="grid grid-cols-3 gap-2">
                   <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2">
                     <div className="text-[10px] font-medium text-[var(--text-muted)]">
-                      开服天数 · Server Day
+                      开服天数
                     </div>
                     <div className="mt-0.5 font-mono text-sm font-bold text-[var(--text-primary)]">
                       {homeSnapshot.serverDay !== null
-                        ? `Day ${homeSnapshot.serverDay}`
+                        ? `第 ${homeSnapshot.serverDay} 天`
                         : '待同步/校准'}
                     </div>
                     {homeSnapshot.createdGameDay && (
@@ -694,7 +694,7 @@ export function ServerIntelligencePanel({
 
                   <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2">
                     <div className="text-[10px] font-medium text-[var(--text-muted)]">
-                      当前赛季 · Season
+                      当前赛季
                     </div>
                     <div className="mt-0.5 text-sm font-bold text-[var(--text-primary)]">
                       {homeSnapshot.season ? homeSnapshot.season.label : '待校准'}
@@ -714,7 +714,7 @@ export function ServerIntelligencePanel({
                     }`}
                   >
                     <div className="text-[10px] font-medium text-[var(--text-muted)]">
-                      本服 Shiny Task
+                      本服闪亮任务
                     </div>
                     <div
                       className={`mt-0.5 text-sm font-bold ${
@@ -725,14 +725,11 @@ export function ServerIntelligencePanel({
                     >
                       {homeSnapshot.shiny.label}
                     </div>
-                    <div className="text-[10px] text-[var(--text-muted)]">
-                      {homeSnapshot.shiny.englishLabel}
-                    </div>
                   </div>
                 </div>
               ) : (
                 <div className="rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-3 py-2.5 text-xs text-[var(--text-secondary)]">
-                  尚未给当前 Profile 设置所在 Server。设置后可自动离线推算开服天数、赛季与本服 Shiny Task 倒计时。
+                  尚未给当前角色档案设置所在服务器。设置后可自动离线推算开服天数、赛季与本服闪亮任务倒计时。
                 </div>
               )}
 
@@ -751,10 +748,7 @@ export function ServerIntelligencePanel({
                       今日 VS 联盟对决 · {vsTheme.dayLabel}
                     </div>
                     <div className="text-xs font-bold text-[var(--text-primary)]">
-                      {vsTheme.nameEn}{' '}
-                      <span className="font-normal text-[var(--text-secondary)]">
-                        · {vsTheme.nameZh}
-                      </span>
+                      {vsTheme.nameZh}
                     </div>
                   </div>
                 </div>
@@ -765,7 +759,7 @@ export function ServerIntelligencePanel({
                       : 'bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]'
                   }`}
                 >
-                  {vsTheme.isPrepDay ? '备战休整' : `VS Day ${vsTheme.dayNumber}`}
+                  {vsTheme.isPrepDay ? '备战休整' : `VS 第 ${vsTheme.dayNumber} 天`}
                 </span>
               </div>
 
@@ -778,7 +772,7 @@ export function ServerIntelligencePanel({
                   <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-[var(--accent-cyan)]">
                     <span className="inline-flex items-center gap-1">
                       <Calendar className="h-3 w-3" aria-hidden="true" />
-                      本周双周活动 (This Week)
+                      本周双周活动
                     </span>
                     <span className="font-mono text-[var(--text-muted)]">
                       {biWeekly.thisWeek.weekStart.slice(5)}~{biWeekly.thisWeek.weekEnd.slice(5)}
@@ -787,7 +781,7 @@ export function ServerIntelligencePanel({
                   <ul className="mt-1.5 space-y-1 text-xs">
                     <li className="flex items-center justify-between gap-1">
                       <span className="font-semibold text-[var(--text-primary)]">
-                        {biWeekly.thisWeek.midweekEvent.nameEn}
+                        {biWeekly.thisWeek.midweekEvent.nameZh}
                       </span>
                       <span
                         className={`rounded px-1.5 py-0.5 text-[10px] ${
@@ -801,7 +795,7 @@ export function ServerIntelligencePanel({
                     </li>
                     <li className="flex items-center justify-between gap-1">
                       <span className="font-semibold text-[var(--text-primary)]">
-                        {biWeekly.thisWeek.sundayEvent.nameEn}
+                        {biWeekly.thisWeek.sundayEvent.nameZh}
                       </span>
                       <span
                         className={`rounded px-1.5 py-0.5 text-[10px] ${
@@ -820,7 +814,7 @@ export function ServerIntelligencePanel({
                   <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-[var(--text-secondary)]">
                     <span className="inline-flex items-center gap-1">
                       <Calendar className="h-3 w-3" aria-hidden="true" />
-                      下周预告 (Next Week)
+                      下周预告
                     </span>
                     <span className="font-mono text-[var(--text-muted)]">
                       {biWeekly.nextWeek.weekStart.slice(5)}~{biWeekly.nextWeek.weekEnd.slice(5)}
@@ -829,13 +823,13 @@ export function ServerIntelligencePanel({
                   <ul className="mt-1.5 space-y-1 text-xs">
                     <li className="flex items-center justify-between gap-1">
                       <span className="font-medium text-[var(--text-secondary)]">
-                        {biWeekly.nextWeek.midweekEvent.nameEn}
+                        {biWeekly.nextWeek.midweekEvent.nameZh}
                       </span>
                       <span className="text-[10px] text-[var(--text-muted)]">周三–周五</span>
                     </li>
                     <li className="flex items-center justify-between gap-1">
                       <span className="font-medium text-[var(--text-secondary)]">
-                        {biWeekly.nextWeek.sundayEvent.nameEn}
+                        {biWeekly.nextWeek.sundayEvent.nameZh}
                       </span>
                       <span className="text-[10px] text-[var(--text-muted)]">周日</span>
                     </li>
@@ -845,13 +839,13 @@ export function ServerIntelligencePanel({
 
               {/* 4-Hour Arms Race Current & Next Slots (Dual Timezone) */}
               <div
-                aria-label="Arms Race 时段"
+                aria-label="军备竞赛时段"
                 className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5"
               >
                 <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-[var(--text-secondary)]">
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3 w-3 text-[var(--accent-amber)]" aria-hidden="true" />
-                    Arms Race · 4 小时轮换（UTC-2 服务器 / 本地双时区）
+                    军备竞赛 · 4 小时轮换（UTC-2 服务器 / 本地双时区）
                   </span>
                   <span className="font-mono text-[var(--accent-amber)]">
                     剩余 {armsRace.current.remainingFormatted}
@@ -861,11 +855,10 @@ export function ServerIntelligencePanel({
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   <div className="rounded-lg border border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)]/60 px-2.5 py-2">
                     <div className="flex items-center justify-between text-[10px] font-semibold text-[var(--accent-amber)]">
-                      <span>当前时段 (Current)</span>
-                      <span>{armsRace.current.themeZh}</span>
+                      <span>当前时段</span>
                     </div>
                     <div className="mt-0.5 text-xs font-bold text-[var(--text-primary)]">
-                      {armsRace.current.themeEn}
+                      {armsRace.current.themeZh}
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
                       <span>{armsRace.current.serverRangeLabel} 服</span>
@@ -876,11 +869,10 @@ export function ServerIntelligencePanel({
 
                   <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2.5 py-2">
                     <div className="flex items-center justify-between text-[10px] font-semibold text-[var(--text-muted)]">
-                      <span>下一时段 (Next)</span>
-                      <span>{armsRace.next.themeZh}</span>
+                      <span>下一时段</span>
                     </div>
                     <div className="mt-0.5 text-xs font-semibold text-[var(--text-primary)]">
-                      {armsRace.next.themeEn}
+                      {armsRace.next.themeZh}
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
                       <span>{armsRace.next.serverRangeLabel} 服</span>
@@ -972,7 +964,7 @@ export function ServerIntelligencePanel({
 
                 {/* Today-Only Shiny Task Radar */}
                 <section
-                  aria-label="今日 Shiny Tasks 雷达"
+                  aria-label="今日闪亮任务雷达"
                   className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -982,7 +974,7 @@ export function ServerIntelligencePanel({
                         aria-hidden="true"
                       />
                       <h4 className="text-xs font-bold text-[var(--text-primary)]">
-                        今日 Shiny Tasks 雷达
+                        今日闪亮任务雷达
                       </h4>
                     </div>
                     <span className="rounded-md bg-[var(--accent-amber-soft)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--accent-amber)]">
@@ -992,7 +984,7 @@ export function ServerIntelligencePanel({
 
                   {radar.totalWatchedCount === 0 ? (
                     <p className="mt-2 text-xs text-[var(--text-muted)]">
-                      添加关注服务器后，此处将仅高亮今日有 Shiny Tasks 的目标服务器，方便快速规划掠夺。
+                      添加关注服务器后，此处将仅高亮今日有闪亮任务的目标服务器，方便快速规划掠夺。
                     </p>
                   ) : radar.shinyToday.length > 0 ? (
                     <div className="mt-2.5 flex flex-wrap gap-2">
@@ -1009,7 +1001,7 @@ export function ServerIntelligencePanel({
                           </span>
                           {item.serverDay !== null && (
                             <span className="font-mono text-[10px] opacity-80">
-                              Day {item.serverDay}
+                              第 {item.serverDay} 天
                             </span>
                           )}
                         </button>
@@ -1018,7 +1010,7 @@ export function ServerIntelligencePanel({
                   ) : (
                     <p className="mt-2 text-xs text-[var(--text-secondary)]">
                       {radar.calibratedCount > 0
-                        ? `Game Day ${radar.serverGameDay}：已校准的 ${radar.calibratedCount} 个关注服今日均无 Shiny Tasks。`
+                        ? `游戏日 ${radar.serverGameDay}：已校准的 ${radar.calibratedCount} 个关注服今日均无闪亮任务。`
                         : '关注服务器尚未获取开服时间，请先写入待查清单并运行本地 Skill 后读取同步，或使用手动校准。'}
                     </p>
                   )}
@@ -1061,7 +1053,7 @@ export function ServerIntelligencePanel({
                     单服手动校准（优先级高于同步数据）
                   </h3>
                   <p className="text-[11px] text-[var(--text-muted)]">
-                    输入开服日期（UTC-2），或直接指定某服务器 Shiny Task 为今日 / 明天 / 后天。
+                    输入开服日期（UTC-2），或直接指定某服务器闪亮任务为今日 / 明天 / 后天。
                   </p>
                 </div>
                 <button
@@ -1154,7 +1146,7 @@ export function ServerIntelligencePanel({
                       htmlFor="calibration-created-date"
                       className="block text-[11px] font-semibold text-[var(--text-secondary)]"
                     >
-                      服务器开服日期（UTC-2 Game Day）
+                      服务器开服日期（UTC-2 游戏日）
                     </label>
                     <input
                       id="calibration-created-date"
@@ -1171,11 +1163,11 @@ export function ServerIntelligencePanel({
                 ) : (
                   <div>
                     <span className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                      该服务器当前 Shiny Task 状态（以 Game Day {serverGameDay} 为基准）
+                      该服务器当前闪亮任务状态（以游戏日 {serverGameDay} 为基准）
                     </span>
                     <div
                       role="radiogroup"
-                      aria-label="选择 Shiny Task 周期"
+                      aria-label="选择闪亮任务周期"
                       className="mt-1.5 grid gap-2 sm:grid-cols-3"
                     >
                       {SHINY_OFFSET_OPTIONS.map((opt) => {

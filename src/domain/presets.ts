@@ -32,22 +32,57 @@ export interface PresetTaskItem {
 export const BUILTIN_PRESET_GROUPS: readonly PresetGroupDefinition[] = [
   {
     id: 'daily',
-    label: '每日必做 (Daily)',
-    subtitle: '每日 00:00 Server Time (UTC-2) 重置的每日任务与计次任务',
+    label: '每日必做',
+    subtitle: '每日 00:00 服务器时间（UTC-2）重置的每日任务与计次任务',
   },
   {
     id: 'periodic',
-    label: '周期 / 周常 / 月常 (Periodic)',
+    label: '周期 / 周常 / 月常',
     subtitle: '按星期、双日、双周、3 周竞技循环与月末自动排期的轮换活动与商店',
   },
 ] as const;
+
+/**
+ * Maps legacy English preset titles to their canonical Simplified Chinese titles
+ * so existing saved tasks, Task Pool items, and custom templates migrate smoothly on load.
+ */
+export const LEGACY_PRESET_TITLE_MAP: Readonly<Record<string, string>> = {
+  'Secret Tasks': '秘密任务',
+  'Plunder Secret Tasks': '掠夺秘密任务',
+  'Truck Dispatch': '军用卡车派遣',
+  'Plunder Trucks': '掠夺卡车',
+  'Radar Tasks': '雷达任务',
+  'Alliance Tech Donation': '联盟科技捐献',
+  'VIP Chest & Daily Store': 'VIP 宝箱与每日商店',
+  'Crystal Boss': '水晶首领',
+  'Code Boss': '代号首领',
+  'Plunder Resources': '掠夺资源',
+  'Event Store': '活动商店',
+  '2x Free Stamina': '免费体力（2次）',
+  'Doom Walker': '末日行者',
+  'VS Daily Theme': '联盟对决（VS 每日主题）',
+  "Marshall's Guard": '元帅守卫',
+  'Zombie Invasion': '丧尸入侵',
+  "General's Trial": '将军试炼',
+  'Rampage Bosses': '狂暴首领',
+  Doomsday: '末日降临',
+  'Storm Arena': '风暴竞技场',
+  '3v3 Brawl': '3v3 乱斗',
+  'VIP Diamond Store': 'VIP 钻石商店',
+  'Alliance & Campaign Store': '联盟与战役商店',
+  'Honor Store': '荣耀商店',
+};
+
+export function migrateLegacyPresetTitle(title: string): string {
+  return LEGACY_PRESET_TITLE_MAP[title] ?? title;
+}
 
 export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   // Daily (13 curated items)
   {
     id: 'preset-secret-tasks',
     group: 'daily',
-    title: 'Secret Tasks',
+    title: '秘密任务',
     notes: '每日 5 次秘密任务（优先刷金）',
     category: 'daily',
     icon: { kind: 'tactical', badgeId: 'secret-task' },
@@ -57,8 +92,8 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-plunder-secret-tasks',
     group: 'daily',
-    title: 'Plunder Secret Tasks',
-    notes: '每日 4 次掠夺秘密任务（结合今日 Shiny Task 服务器）',
+    title: '掠夺秘密任务',
+    notes: '每日 4 次掠夺秘密任务（结合今日闪亮任务服务器）',
     category: 'daily',
     icon: { kind: 'tactical', badgeId: 'shiny-star' },
     completionMode: { type: 'counter', targetCount: 4 },
@@ -67,7 +102,7 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-truck-dispatch',
     group: 'daily',
-    title: 'Truck Dispatch',
+    title: '军用卡车派遣',
     notes: '每日 4 次军用卡车派遣',
     category: 'daily',
     icon: { kind: 'tactical', badgeId: 'truck' },
@@ -77,7 +112,7 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-plunder-trucks',
     group: 'daily',
-    title: 'Plunder Trucks',
+    title: '掠夺卡车',
     notes: '每日 4 次掠夺卡车',
     category: 'daily',
     icon: { kind: 'tactical', badgeId: 'truck' },
@@ -87,7 +122,7 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-radar-tasks',
     group: 'daily',
-    title: 'Radar Tasks',
+    title: '雷达任务',
     notes: '清理雷达任务（VS 日前可适当囤积）',
     category: 'daily',
     icon: { kind: 'tactical', badgeId: 'radar' },
@@ -97,7 +132,7 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-alliance-tech-donation',
     group: 'daily',
-    title: 'Alliance Tech Donation',
+    title: '联盟科技捐献',
     notes: '每日联盟科技捐献',
     category: 'alliance',
     icon: { kind: 'lucide', iconId: 'users' },
@@ -107,7 +142,7 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-vip-chest-daily-store',
     group: 'daily',
-    title: 'VIP Chest & Daily Store',
+    title: 'VIP 宝箱与每日商店',
     notes: '领取 VIP 免费宝箱并检查每日商店',
     category: 'store',
     icon: { kind: 'tactical', badgeId: 'store' },
@@ -117,8 +152,8 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-crystal-boss',
     group: 'daily',
-    title: 'Crystal Boss',
-    notes: '每日水晶 Boss 挑战',
+    title: '水晶首领',
+    notes: '每日水晶首领挑战',
     category: 'combat',
     icon: { kind: 'tactical', badgeId: 'crystal-boss' },
     completionMode: { type: 'checkbox' },
@@ -127,8 +162,8 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-code-boss',
     group: 'daily',
-    title: 'Code Boss',
-    notes: '每日 Code Boss 冲伤害领奖励',
+    title: '代号首领',
+    notes: '每日代号首领冲伤害领奖励',
     category: 'combat',
     icon: { kind: 'tactical', badgeId: 'code-boss' },
     completionMode: { type: 'checkbox' },
@@ -137,7 +172,7 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-plunder-resources',
     group: 'daily',
-    title: 'Plunder Resources',
+    title: '掠夺资源',
     notes: '每日抢夺资源打满上限',
     category: 'combat',
     icon: { kind: 'lucide', iconId: 'swords' },
@@ -147,7 +182,7 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-event-store',
     group: 'daily',
-    title: 'Event Store',
+    title: '活动商店',
     notes: '检查活动商店每日限购道具',
     category: 'store',
     icon: { kind: 'tactical', badgeId: 'store' },
@@ -157,7 +192,7 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-free-stamina',
     group: 'daily',
-    title: '2x Free Stamina',
+    title: '免费体力（2次）',
     notes: '每日领取 2 次免费体力',
     category: 'daily',
     icon: { kind: 'tactical', badgeId: 'stamina' },
@@ -167,8 +202,8 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-doom-walker',
     group: 'daily',
-    title: 'Doom Walker',
-    notes: '每日首杀 Doom Walker 领奖励',
+    title: '末日行者',
+    notes: '每日首杀末日行者领奖励',
     category: 'combat',
     icon: { kind: 'tactical', badgeId: 'doom-walker' },
     completionMode: { type: 'checkbox' },
@@ -179,7 +214,7 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-vs-daily-theme',
     group: 'periodic',
-    title: 'VS Daily Theme',
+    title: '联盟对决（VS 每日主题）',
     notes: '周一至周六联盟对决冲箱',
     category: 'alliance',
     icon: { kind: 'tactical', badgeId: 'vs-duel' },
@@ -189,8 +224,8 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-marshalls-guard',
     group: 'periodic',
-    title: "Marshall's Guard",
-    notes: '每 2 个 Game Day 一次联盟元帅守卫',
+    title: '元帅守卫',
+    notes: '每 2 个游戏日一次联盟元帅守卫',
     category: 'alliance',
     icon: { kind: 'lucide', iconId: 'shield' },
     completionMode: { type: 'checkbox' },
@@ -203,8 +238,8 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-zombie-invasion',
     group: 'periodic',
-    title: 'Zombie Invasion',
-    notes: "双周周三–周五轮换（与 General's Trial 交替）",
+    title: '丧尸入侵',
+    notes: '双周周三–周五轮换（与将军试炼交替）',
     category: 'event',
     icon: { kind: 'lucide', iconId: 'flame' },
     completionMode: { type: 'checkbox' },
@@ -218,8 +253,8 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-generals-trial',
     group: 'periodic',
-    title: "General's Trial",
-    notes: '双周周三–周五轮换（与 Zombie Invasion 交替）',
+    title: '将军试炼',
+    notes: '双周周三–周五轮换（与丧尸入侵交替）',
     category: 'event',
     icon: { kind: 'lucide', iconId: 'crosshair' },
     completionMode: { type: 'checkbox' },
@@ -233,8 +268,8 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-rampage-bosses',
     group: 'periodic',
-    title: 'Rampage Bosses',
-    notes: '双周周日活动（与 Zombie Invasion 同周）',
+    title: '狂暴首领',
+    notes: '双周周日活动（与丧尸入侵同周）',
     category: 'combat',
     icon: { kind: 'tactical', badgeId: 'crystal-boss' },
     completionMode: { type: 'checkbox' },
@@ -248,8 +283,8 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-doomsday',
     group: 'periodic',
-    title: 'Doomsday',
-    notes: "双周周日活动（与 General's Trial 同周）",
+    title: '末日降临',
+    notes: '双周周日活动（与将军试炼同周）',
     category: 'combat',
     icon: { kind: 'tactical', badgeId: 'doom-walker' },
     completionMode: { type: 'checkbox' },
@@ -263,7 +298,7 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-storm-arena',
     group: 'periodic',
-    title: 'Storm Arena',
+    title: '风暴竞技场',
     notes: '3 周竞技循环第 1 周',
     category: 'arena',
     icon: { kind: 'tactical', badgeId: 'arena' },
@@ -277,8 +312,8 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-3v3-brawl',
     group: 'periodic',
-    title: '3v3 Brawl',
-    notes: '3 周竞技循环第 2–3 周（无资格角色可一键暂停）',
+    title: '3v3 乱斗',
+    notes: '3 周竞技循环第 2–3 周（无资格角色可在编辑中暂停）',
     category: 'arena',
     icon: { kind: 'tactical', badgeId: 'arena' },
     completionMode: { type: 'checkbox' },
@@ -292,7 +327,7 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-vip-diamond-store',
     group: 'periodic',
-    title: 'VIP Diamond Store',
+    title: 'VIP 钻石商店',
     notes: '每周日刷新前清空 VIP 钻石商店必买项',
     category: 'store',
     icon: { kind: 'tactical', badgeId: 'store' },
@@ -302,8 +337,8 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-alliance-campaign-store',
     group: 'periodic',
-    title: 'Alliance & Campaign Store',
-    notes: '每周日刷新前兑换同盟商店与 Campaign 商店',
+    title: '联盟与战役商店',
+    notes: '每周日刷新前兑换联盟商店与战役商店',
     category: 'store',
     icon: { kind: 'tactical', badgeId: 'store' },
     completionMode: { type: 'checkbox' },
@@ -312,7 +347,7 @@ export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
   {
     id: 'preset-honor-store',
     group: 'periodic',
-    title: 'Honor Store',
+    title: '荣耀商店',
     notes: '每月最后一天清仓荣耀商店（自动适配 28/29/30/31 日）',
     category: 'store',
     icon: { kind: 'lucide', iconId: 'trophy' },

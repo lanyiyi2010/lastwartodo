@@ -52,10 +52,10 @@ export function DailyProgressBar({
             </div>
             <p className="text-xs text-[var(--text-muted)]">
               {progress.total === 0
-                ? `Game Day ${gameDay} · 尚未添加每日 Recurring Task`
+                ? `游戏日 ${gameDay} · 尚未添加每日周期任务`
                 : isAllDone
-                  ? `Game Day ${gameDay} · 今日全部每日任务已完成`
-                  : `Game Day ${gameDay} · 剩余 ${progress.total - progress.completed} 项待完成`}
+                  ? `游戏日 ${gameDay} · 今日全部每日任务已完成`
+                  : `游戏日 ${gameDay} · 剩余 ${progress.total - progress.completed} 项待完成`}
             </p>
           </div>
         </div>

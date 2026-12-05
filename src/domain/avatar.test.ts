@@ -97,6 +97,6 @@ describe('Avatar utilities & client-side compression budget', () => {
     expect(parseServerId('0')).toBeUndefined();
     expect(parseServerId('-12')).toBeUndefined();
     expect(parseServerId('abc')).toBeUndefined();
-    expect(formatServerLabel(105)).toBe('State#105');
+    expect(formatServerLabel(105)).toBe('#105');
   });
 });

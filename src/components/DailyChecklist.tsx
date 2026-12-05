@@ -1,6 +1,4 @@
 import {
-  ArrowDown,
-  ArrowUp,
   BookmarkPlus,
   CalendarClock,
   CheckCircle2,
@@ -12,7 +10,6 @@ import {
   Filter,
   GripVertical,
   Minus,
-  Pause,
   Pencil,
   Pin,
   Play,
@@ -266,17 +263,6 @@ export function DailyChecklist({
   const renderTaskItem = (task: ProfileTask, allowReorder: boolean) => {
     const isLimited = task.kind === 'limited';
     const completed = isTaskCompleted(task, profile.dailyState);
-    const sameKindPending = allowReorder
-      ? pendingTasks.filter((item) => item.kind === task.kind)
-      : [];
-    const kindIdx = allowReorder
-      ? sameKindPending.findIndex((item) => item.id === task.id)
-      : -1;
-    const prevSameKind = kindIdx > 0 ? sameKindPending[kindIdx - 1] : null;
-    const nextSameKind =
-      kindIdx >= 0 && kindIdx < sameKindPending.length - 1
-        ? sameKindPending[kindIdx + 1]
-        : null;
     const isDragging = allowReorder && draggedTaskId === task.id;
     const isDragTarget =
       allowReorder &&
@@ -568,45 +554,6 @@ export function DailyChecklist({
             )}
 
             <div className="flex shrink-0 items-center gap-1">
-              {allowReorder && sameKindPending.length > 1 && (
-                <div className="mr-0.5 flex items-center gap-0.5">
-                  <button
-                    type="button"
-                    disabled={!prevSameKind}
-                    onClick={() =>
-                      prevSameKind && onReorderTask(task.id, prevSameKind.id)
-                    }
-                    aria-label={`上移 ${task.title}`}
-                    title="上移任务顺序"
-                    className="rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-25"
-                  >
-                    <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!nextSameKind}
-                    onClick={() =>
-                      nextSameKind && onReorderTask(task.id, nextSameKind.id)
-                    }
-                    aria-label={`下移 ${task.title}`}
-                    title="下移任务顺序"
-                    className="rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-25"
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              )}
-              {!isLimited && (
-                <button
-                  type="button"
-                  onClick={() => onTogglePause(task.id)}
-                  aria-label={`暂停 ${task.title}`}
-                  title="暂停任务（本 Profile 不计入今日进度）"
-                  className="rounded-lg p-2 text-[var(--text-secondary)] transition hover:bg-[var(--accent-amber-soft)] hover:text-[var(--accent-amber)]"
-                >
-                  <Pause className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() =>
@@ -700,8 +647,8 @@ export function DailyChecklist({
             </h3>
             <p className="mt-1 max-w-md text-xs text-[var(--text-muted)]">
               {profile.tasks.length === 0
-                ? '一键导入精选 Last War: Survival 预设模板（含 13 项每日必做与 11 项周期/周常/月常），或点击顶部「新增任务」自由创建。'
-                : '今日暂无排期中的活跃任务。可点击顶部「新增任务」，或从模板 / 共享 Task Pool 导入。'}
+                ? '一键导入精选游戏预设模板（含 13 项每日必做与 11 项周期/周常/月常），或点击顶部「新增任务」自由创建。'
+                : '今日暂无排期中的活跃任务。可点击顶部「新增任务」，或从模板 / 公共任务池导入。'}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <button
@@ -718,7 +665,7 @@ export function DailyChecklist({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-cyan)] px-4 py-2 text-xs font-semibold text-slate-950 transition hover:brightness-110"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>导入 Last War 预设模板</span>
+                <span>导入内置预设模板</span>
               </button>
               {customTemplatesCount > 0 && (
                 <button
@@ -737,7 +684,7 @@ export function DailyChecklist({
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-accent)]"
                 >
                   <Database className="h-3.5 w-3.5 text-[var(--accent-emerald)]" aria-hidden="true" />
-                  <span>从 Task Pool 导入 ({taskPoolCount})</span>
+                  <span>从公共任务池导入 ({taskPoolCount})</span>
                 </button>
               )}
             </div>
@@ -1005,14 +952,6 @@ export function DailyChecklist({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onTogglePause(task.id)}
-                        aria-label={`暂停 ${task.title}`}
-                        className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--accent-amber-soft)] hover:text-[var(--accent-amber)]"
-                      >
-                        <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
                       <button
                         type="button"
                         onClick={() => onEditRecurringTask(task)}

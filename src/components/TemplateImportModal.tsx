@@ -272,7 +272,7 @@ export function TemplateImportModal({
                 导入模板 / 共享任务池
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                目标 Profile：{activeProfile.name} · 导入后均生成独立任务副本，互不影响
+                目标角色档案：{activeProfile.name} · 导入后均生成独立任务副本，互不影响
               </p>
             </div>
           </div>
@@ -336,7 +336,7 @@ export function TemplateImportModal({
               }`}
             >
               <Database className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>共享 Task Pool ({taskPool.length})</span>
+              <span>公共任务池 ({taskPool.length})</span>
             </button>
           </div>
         </div>
@@ -347,7 +347,7 @@ export function TemplateImportModal({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 py-2.5">
                 <span className="text-xs text-[var(--text-secondary)]">
-                  精选 Last War: Survival 核心任务（已选{' '}
+                  精选游戏核心任务（已选{' '}
                   <strong className="font-mono text-[var(--accent-cyan)]">
                     {selectedPresetIds.length}
                   </strong>{' '}
@@ -480,7 +480,7 @@ export function TemplateImportModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-xs font-bold text-[var(--text-primary)]">
-                      将当前 Profile 另存为自定义 Template
+                      将当前角色档案另存为自定义模板
                     </h3>
                     <p className="text-[11px] text-[var(--text-muted)]">
                       当前角色「{activeProfile.name}」共有 {savableTasksCount} 项任务可打包保存
@@ -539,7 +539,7 @@ export function TemplateImportModal({
                     className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-cyan)] px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>保存当前 Profile 为模板</span>
+                    <span>保存当前角色档案为模板</span>
                   </button>
                 </div>
               </form>
@@ -547,7 +547,7 @@ export function TemplateImportModal({
               {/* Saved Custom Templates List */}
               {customTemplates.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-[var(--border-subtle)] px-4 py-8 text-center text-xs text-[var(--text-muted)]">
-                  暂未保存自定义模板。配置好任意 Profile 的任务后，可在上方一键另存供其他角色复用。
+                  暂未保存自定义模板。配置好任意角色档案的任务后，可在上方一键另存供其他角色复用。
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -666,8 +666,8 @@ export function TemplateImportModal({
                     type="search"
                     value={poolSearch}
                     onChange={(event) => setPoolSearch(event.target.value)}
-                    aria-label="搜索 Task Pool"
-                    placeholder="按标题、备注或分类搜索 Task Pool..."
+                    aria-label="搜索公共任务池"
+                    placeholder="按标题、备注或分类搜索公共任务池..."
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] py-2 pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-cyan)] focus:outline-none"
                   />
                 </div>
@@ -709,7 +709,7 @@ export function TemplateImportModal({
 
               {taskPool.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-[var(--border-subtle)] px-4 py-10 text-center text-xs text-[var(--text-muted)]">
-                  共享 Task Pool 目前为空。在任意 Profile 下新建周期任务或限时活动任务时，系统会自动收录到这里供其他角色复用。
+                  公共任务池目前为空。在任意角色档案下新建周期任务或限时活动任务时，系统会自动收录到这里供其他角色复用。
                 </div>
               ) : filteredPoolItems.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-[var(--border-subtle)] px-4 py-8 text-center text-xs text-[var(--text-muted)]">
@@ -798,10 +798,10 @@ export function TemplateImportModal({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]/60 px-5 py-3">
           <span className="text-[11px] text-[var(--text-muted)]">
             {activeTab === 'presets'
-              ? '导入后可自由在当前 Profile 中编辑、暂停或调整顺序'
+              ? '导入后可自由在当前角色档案中编辑、暂停或调整顺序'
               : activeTab === 'custom'
                 ? '每个自定义模板均可按需勾选导入到其他角色'
-                : '导入后将生成当前 Profile 独立副本，原任务池条目保持不变'}
+                : '导入后将生成当前角色档案独立副本，原任务池条目保持不变'}
           </span>
 
           <div className="flex items-center gap-2">

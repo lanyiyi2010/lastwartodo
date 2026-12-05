@@ -7,6 +7,7 @@ import {
 import {
   BUILTIN_LAST_WAR_PRESETS,
   cloneRecurrenceRule,
+  migrateLegacyPresetTitle,
   presetItemToTaskDefinition,
 } from './presets';
 import {
@@ -666,10 +667,11 @@ function sanitizeTask(
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.title !== 'string') {
     return null;
   }
-  const title = raw.title.trim();
-  if (!title) {
+  const trimmedTitle = raw.title.trim();
+  if (!trimmedTitle) {
     return null;
   }
+  const title = migrateLegacyPresetTitle(trimmedTitle);
   const notes =
     typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined;
 
@@ -987,10 +989,11 @@ function sanitizeTemplateTaskDefinition(
   if (!isRecord(raw) || typeof raw.title !== 'string') {
     return null;
   }
-  const title = raw.title.trim();
-  if (!title) {
+  const trimmedTitle = raw.title.trim();
+  if (!trimmedTitle) {
     return null;
   }
+  const title = migrateLegacyPresetTitle(trimmedTitle);
   const notes =
     typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined;
 

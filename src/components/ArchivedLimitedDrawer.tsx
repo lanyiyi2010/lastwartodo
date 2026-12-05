@@ -72,7 +72,7 @@ export function ArchivedLimitedDrawer({
               aria-hidden="true"
             />
             <span className="text-xs font-bold text-[var(--text-primary)]">
-              已结束 / 已归档 Limited-Time Event Tasks
+              已结束 / 已归档限时活动任务
             </span>
             <span className="rounded-full bg-[var(--bg-surface-elevated)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--text-secondary)]">
               {archivedTasks.length}

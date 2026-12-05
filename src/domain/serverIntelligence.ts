@@ -139,7 +139,7 @@ function computeSeasonFromTimestamps(
   return {
     seasonNumber: activeSeason,
     shortLabel: `S${activeSeason}`,
-    label: activeSeason === 0 ? 'Pre-Season (S0)' : `Season ${activeSeason} (S${activeSeason})`,
+    label: activeSeason === 0 ? '赛季前 (S0)' : `第 ${activeSeason} 赛季 (S${activeSeason})`,
     isEstimated: false,
   };
 }
@@ -154,8 +154,8 @@ function estimateSeasonFromServerDay(serverDay: number): ServerSeasonInfo {
     shortLabel: `S${seasonNumber}`,
     label:
       seasonNumber === 0
-        ? 'Pre-Season (S0)'
-        : `Season ${seasonNumber} (S${seasonNumber})`,
+        ? '赛季前 (S0)'
+        : `第 ${seasonNumber} 赛季 (S${seasonNumber})`,
     isEstimated: true,
   };
 }
@@ -241,24 +241,24 @@ const BIWEEKLY_LINEUPS: Record<
     midweekEvent: {
       nameEn: 'Zombie Invasion',
       nameZh: '丧尸入侵',
-      daysLabel: '周三–周五 (Wed–Fri)',
+      daysLabel: '周三–周五',
     },
     sundayEvent: {
       nameEn: 'Rampage Bosses',
       nameZh: '狂暴首领',
-      daysLabel: '周日 (Sun)',
+      daysLabel: '周日',
     },
   },
   general: {
     midweekEvent: {
       nameEn: "General's Trial",
       nameZh: '将军试炼',
-      daysLabel: '周三–周五 (Wed–Fri)',
+      daysLabel: '周三–周五',
     },
     sundayEvent: {
       nameEn: 'Doomsday',
       nameZh: '末日降临',
-      daysLabel: '周日 (Sun)',
+      daysLabel: '周日',
     },
   },
 };
@@ -317,7 +317,7 @@ const VS_THEMES_BY_WEEKDAY: Record<Weekday, VsDailyTheme> = {
   1: {
     weekday: 1,
     dayNumber: 1,
-    dayLabel: 'Day 1 · 周一',
+    dayLabel: '第 1 天 · 周一',
     nameEn: 'Radar Training',
     nameZh: '雷达训练',
     isPrepDay: false,
@@ -325,7 +325,7 @@ const VS_THEMES_BY_WEEKDAY: Record<Weekday, VsDailyTheme> = {
   2: {
     weekday: 2,
     dayNumber: 2,
-    dayLabel: 'Day 2 · 周二',
+    dayLabel: '第 2 天 · 周二',
     nameEn: 'Base Expansion',
     nameZh: '基地建设',
     isPrepDay: false,
@@ -333,7 +333,7 @@ const VS_THEMES_BY_WEEKDAY: Record<Weekday, VsDailyTheme> = {
   3: {
     weekday: 3,
     dayNumber: 3,
-    dayLabel: 'Day 3 · 周三',
+    dayLabel: '第 3 天 · 周三',
     nameEn: 'Age of Science',
     nameZh: '科技时代',
     isPrepDay: false,
@@ -341,7 +341,7 @@ const VS_THEMES_BY_WEEKDAY: Record<Weekday, VsDailyTheme> = {
   4: {
     weekday: 4,
     dayNumber: 4,
-    dayLabel: 'Day 4 · 周四',
+    dayLabel: '第 4 天 · 周四',
     nameEn: 'Train Heroes',
     nameZh: '英雄培养',
     isPrepDay: false,
@@ -349,7 +349,7 @@ const VS_THEMES_BY_WEEKDAY: Record<Weekday, VsDailyTheme> = {
   5: {
     weekday: 5,
     dayNumber: 5,
-    dayLabel: 'Day 5 · 周五',
+    dayLabel: '第 5 天 · 周五',
     nameEn: 'Total Mobilization',
     nameZh: '全面备战',
     isPrepDay: false,
@@ -357,7 +357,7 @@ const VS_THEMES_BY_WEEKDAY: Record<Weekday, VsDailyTheme> = {
   6: {
     weekday: 6,
     dayNumber: 6,
-    dayLabel: 'Day 6 · 周六',
+    dayLabel: '第 6 天 · 周六',
     nameEn: 'Enemy Buster',
     nameZh: '破敌行动',
     isPrepDay: false,
@@ -365,7 +365,7 @@ const VS_THEMES_BY_WEEKDAY: Record<Weekday, VsDailyTheme> = {
   0: {
     weekday: 0,
     dayNumber: null,
-    dayLabel: 'Prep · 周日',
+    dayLabel: '准备日 · 周日',
     nameEn: 'VS Prep',
     nameZh: '周日准备日',
     isPrepDay: true,
@@ -495,8 +495,8 @@ export function watchedServerSpecKey(spec: WatchedServerSpec): string {
 
 export function formatWatchedServerSpec(spec: WatchedServerSpec): string {
   return spec.kind === 'single'
-    ? `State#${spec.serverId}`
-    : `State#${spec.startServerId}–${spec.endServerId}`;
+    ? `#${spec.serverId}`
+    : `#${spec.startServerId}–${spec.endServerId}`;
 }
 
 export function deduplicateWatchedServerSpecs(

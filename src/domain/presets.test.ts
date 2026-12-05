@@ -37,34 +37,34 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
     const periodicPresets = getPresetsByGroup('periodic');
 
     expect(dailyPresets.map((item) => item.title)).toEqual([
-      'Secret Tasks',
-      'Plunder Secret Tasks',
-      'Truck Dispatch',
-      'Plunder Trucks',
-      'Radar Tasks',
-      'Alliance Tech Donation',
-      'VIP Chest & Daily Store',
-      'Crystal Boss',
-      'Code Boss',
-      'Plunder Resources',
-      'Event Store',
-      '2x Free Stamina',
-      'Doom Walker',
+      '秘密任务',
+      '掠夺秘密任务',
+      '军用卡车派遣',
+      '掠夺卡车',
+      '雷达任务',
+      '联盟科技捐献',
+      'VIP 宝箱与每日商店',
+      '水晶首领',
+      '代号首领',
+      '掠夺资源',
+      '活动商店',
+      '免费体力（2次）',
+      '末日行者',
     ]);
     expect(dailyPresets).toHaveLength(13);
 
     expect(periodicPresets.map((item) => item.title)).toEqual([
-      'VS Daily Theme',
-      "Marshall's Guard",
-      'Zombie Invasion',
-      "General's Trial",
-      'Rampage Bosses',
-      'Doomsday',
-      'Storm Arena',
-      '3v3 Brawl',
-      'VIP Diamond Store',
-      'Alliance & Campaign Store',
-      'Honor Store',
+      '联盟对决（VS 每日主题）',
+      '元帅守卫',
+      '丧尸入侵',
+      '将军试炼',
+      '狂暴首领',
+      '末日降临',
+      '风暴竞技场',
+      '3v3 乱斗',
+      'VIP 钻石商店',
+      '联盟与战役商店',
+      '荣耀商店',
     ]);
     expect(periodicPresets).toHaveLength(11);
     expect(BUILTIN_LAST_WAR_PRESETS).toHaveLength(24);
@@ -91,27 +91,27 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
     );
 
     // Counter Task targets
-    expect(byTitle.get('Secret Tasks')?.completionMode).toEqual({
+    expect(byTitle.get('秘密任务')?.completionMode).toEqual({
       type: 'counter',
       targetCount: 5,
     });
-    expect(byTitle.get('Plunder Secret Tasks')?.completionMode).toEqual({
+    expect(byTitle.get('掠夺秘密任务')?.completionMode).toEqual({
       type: 'counter',
       targetCount: 4,
     });
-    expect(byTitle.get('Truck Dispatch')?.completionMode).toEqual({
+    expect(byTitle.get('军用卡车派遣')?.completionMode).toEqual({
       type: 'counter',
       targetCount: 4,
     });
-    expect(byTitle.get('Plunder Trucks')?.completionMode).toEqual({
+    expect(byTitle.get('掠夺卡车')?.completionMode).toEqual({
       type: 'counter',
       targetCount: 4,
     });
-    expect(byTitle.get('2x Free Stamina')?.completionMode).toEqual({
+    expect(byTitle.get('免费体力（2次）')?.completionMode).toEqual({
       type: 'counter',
       targetCount: 2,
     });
-    expect(byTitle.get('Radar Tasks')?.completionMode).toEqual({
+    expect(byTitle.get('雷达任务')?.completionMode).toEqual({
       type: 'checkbox',
     });
 
@@ -120,13 +120,13 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
     const anchor = '2026-01-05';
 
     // VS Daily Theme: Mon–Sat (active Mon 2026-01-05 .. Sat 2026-01-10, inactive Sun 2026-01-11)
-    const vsRule = byTitle.get('VS Daily Theme')!.recurrence;
+    const vsRule = byTitle.get('联盟对决（VS 每日主题）')!.recurrence;
     expect(matchesRecurrenceRule(vsRule, '2026-01-05', { cycleAnchorWeekStart: anchor })).toBe(true);
     expect(matchesRecurrenceRule(vsRule, '2026-01-10', { cycleAnchorWeekStart: anchor })).toBe(true);
     expect(matchesRecurrenceRule(vsRule, '2026-01-11', { cycleAnchorWeekStart: anchor })).toBe(false);
 
     // Marshall's Guard: every 2 days
-    const marshallRule = byTitle.get("Marshall's Guard")!.recurrence;
+    const marshallRule = byTitle.get('元帅守卫')!.recurrence;
     expect(marshallRule.type).toBe('everyNDays');
     if (marshallRule.type === 'everyNDays') {
       expect(marshallRule.intervalDays).toBe(2);
@@ -136,8 +136,8 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
     expect(matchesRecurrenceRule(marshallRule, '2026-01-07')).toBe(true);
 
     // Bi-weekly alternating Wed–Fri: Zombie Invasion (Week 1) vs General's Trial (Week 2)
-    const zombieRule = byTitle.get('Zombie Invasion')!.recurrence;
-    const generalRule = byTitle.get("General's Trial")!.recurrence;
+    const zombieRule = byTitle.get('丧尸入侵')!.recurrence;
+    const generalRule = byTitle.get('将军试炼')!.recurrence;
     // Week 1 Wed–Fri: 2026-01-07..09; Tue 2026-01-06 & Sat 2026-01-10 excluded
     expect(matchesRecurrenceRule(zombieRule, '2026-01-06', { cycleAnchorWeekStart: anchor })).toBe(false);
     expect(matchesRecurrenceRule(zombieRule, '2026-01-07', { cycleAnchorWeekStart: anchor })).toBe(true);
@@ -150,16 +150,16 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
     expect(matchesRecurrenceRule(generalRule, '2026-01-16', { cycleAnchorWeekStart: anchor })).toBe(true);
 
     // Bi-weekly alternating Sun: Rampage Bosses (Week 1 Sun 2026-01-11) vs Doomsday (Week 2 Sun 2026-01-18)
-    const rampageRule = byTitle.get('Rampage Bosses')!.recurrence;
-    const doomsdayRule = byTitle.get('Doomsday')!.recurrence;
+    const rampageRule = byTitle.get('狂暴首领')!.recurrence;
+    const doomsdayRule = byTitle.get('末日降临')!.recurrence;
     expect(matchesRecurrenceRule(rampageRule, '2026-01-11', { cycleAnchorWeekStart: anchor })).toBe(true);
     expect(matchesRecurrenceRule(doomsdayRule, '2026-01-11', { cycleAnchorWeekStart: anchor })).toBe(false);
     expect(matchesRecurrenceRule(rampageRule, '2026-01-18', { cycleAnchorWeekStart: anchor })).toBe(false);
     expect(matchesRecurrenceRule(doomsdayRule, '2026-01-18', { cycleAnchorWeekStart: anchor })).toBe(true);
 
     // 3-week cycle: Storm Arena (Week 1) vs 3v3 Brawl (Weeks 2–3)
-    const stormRule = byTitle.get('Storm Arena')!.recurrence;
-    const brawlRule = byTitle.get('3v3 Brawl')!.recurrence;
+    const stormRule = byTitle.get('风暴竞技场')!.recurrence;
+    const brawlRule = byTitle.get('3v3 乱斗')!.recurrence;
     // Week 1: 2026-01-05, Week 2: 2026-01-12, Week 3: 2026-01-19, Week 4 (back to 1): 2026-01-26
     expect(matchesRecurrenceRule(stormRule, '2026-01-05', { cycleAnchorWeekStart: anchor })).toBe(true);
     expect(matchesRecurrenceRule(brawlRule, '2026-01-05', { cycleAnchorWeekStart: anchor })).toBe(false);
@@ -169,15 +169,15 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
     expect(matchesRecurrenceRule(stormRule, '2026-01-26', { cycleAnchorWeekStart: anchor })).toBe(true);
 
     // Weekly Sun stores
-    const vipStoreRule = byTitle.get('VIP Diamond Store')!.recurrence;
-    const allianceStoreRule = byTitle.get('Alliance & Campaign Store')!.recurrence;
+    const vipStoreRule = byTitle.get('VIP 钻石商店')!.recurrence;
+    const allianceStoreRule = byTitle.get('联盟与战役商店')!.recurrence;
     expect(matchesRecurrenceRule(vipStoreRule, '2026-01-11')).toBe(true);
     expect(matchesRecurrenceRule(vipStoreRule, '2026-01-10')).toBe(false);
     expect(matchesRecurrenceRule(allianceStoreRule, '2026-01-11')).toBe(true);
     expect(matchesRecurrenceRule(allianceStoreRule, '2026-01-12')).toBe(false);
 
     // Honor Store: last day of month (handles 28/29/30/31)
-    const honorRule = byTitle.get('Honor Store')!.recurrence;
+    const honorRule = byTitle.get('荣耀商店')!.recurrence;
     expect(matchesRecurrenceRule(honorRule, '2026-02-28')).toBe(true);
     expect(matchesRecurrenceRule(honorRule, '2028-02-28')).toBe(false);
     expect(matchesRecurrenceRule(honorRule, '2028-02-29')).toBe(true);
@@ -185,9 +185,9 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
     expect(matchesRecurrenceRule(honorRule, '2026-01-31')).toBe(true);
 
     // Converts cleanly to an independent TemplateTaskDefinition
-    const converted = presetItemToTaskDefinition(byTitle.get('Secret Tasks')!);
+    const converted = presetItemToTaskDefinition(byTitle.get('秘密任务')!);
     expect(converted.kind).toBe('recurring');
-    expect(converted.title).toBe('Secret Tasks');
+    expect(converted.title).toBe('秘密任务');
     expect(converted.completionMode).toEqual({ type: 'counter', targetCount: 5 });
   });
 });
@@ -208,9 +208,9 @@ describe('Store — Preset Import, Custom Templates & Shared Task Pool', () => {
     const mainTasks = getActiveProfile(state).tasks;
     expect(mainTasks).toHaveLength(3);
     expect(mainTasks.map((t) => t.title)).toEqual([
-      'Secret Tasks',
-      '3v3 Brawl',
-      'Honor Store',
+      '秘密任务',
+      '3v3 乱斗',
+      '荣耀商店',
     ]);
     expect(mainTasks[0].completionMode).toEqual({ type: 'counter', targetCount: 5 });
     expect(mainTasks[2].kind === 'recurring' && mainTasks[2].recurrence).toEqual({
@@ -233,11 +233,11 @@ describe('Store — Preset Import, Custom Templates & Shared Task Pool', () => {
     state = updateRecurringTask(
       state,
       altTask.id,
-      { title: 'Secret Tasks (小号)', completionMode: { type: 'counter', targetCount: 3 } },
+      { title: '秘密任务（小号）', completionMode: { type: 'counter', targetCount: 3 } },
       now,
     );
     const mainSecretAfter = state.profiles.find((p) => p.id === mainId)!.tasks[0];
-    expect(mainSecretAfter.title).toBe('Secret Tasks');
+    expect(mainSecretAfter.title).toBe('秘密任务');
     expect(mainSecretAfter.completionMode).toEqual({ type: 'counter', targetCount: 5 });
   });
 
@@ -249,7 +249,7 @@ describe('Store — Preset Import, Custom Templates & Shared Task Pool', () => {
     state = addRecurringTask(
       state,
       {
-        title: 'Secret Tasks',
+        title: '秘密任务',
         category: 'daily',
         completionMode: { type: 'counter', targetCount: 5 },
       },
@@ -277,7 +277,7 @@ describe('Store — Preset Import, Custom Templates & Shared Task Pool', () => {
     expect(tpl.description).toBe('含日常+节日活动');
     expect(tpl.tasks).toHaveLength(2);
 
-    // Switch to a new Profile and selectively import ONLY index 0 (Secret Tasks)
+    // Switch to a new Profile and selectively import ONLY index 0 (秘密任务)
     state = createProfile(
       state,
       { name: '三服农田', homeServerId: 303, avatar: { kind: 'preset', presetId: 'radar' } },
@@ -287,7 +287,7 @@ describe('Store — Preset Import, Custom Templates & Shared Task Pool', () => {
 
     const altProfile = getActiveProfile(state);
     expect(altProfile.tasks).toHaveLength(1);
-    expect(altProfile.tasks[0].title).toBe('Secret Tasks');
+    expect(altProfile.tasks[0].title).toBe('秘密任务');
     expect(altProfile.tasks[0].completionMode).toEqual({ type: 'counter', targetCount: 5 });
 
     // Deleting custom template never removes tasks already imported into Profiles
@@ -299,7 +299,7 @@ describe('Store — Preset Import, Custom Templates & Shared Task Pool', () => {
     saveState(storage, state);
     const reloaded = loadState(storage, now);
     expect(reloaded.customTemplates).toEqual([]);
-    expect(getActiveProfile(reloaded).tasks[0].title).toBe('Secret Tasks');
+    expect(getActiveProfile(reloaded).tasks[0].title).toBe('秘密任务');
   });
 
   it('excludes archived and already-expired Limited-Time Event Tasks when saving a Custom Template', () => {
@@ -508,5 +508,96 @@ describe('Store — Preset Import, Custom Templates & Shared Task Pool', () => {
     const loaded = loadState(storage, new Date('2026-06-15T05:00:00.000Z'));
     expect(loaded.taskPool).toEqual([]);
     expect(loaded.customTemplates).toEqual([]);
+  });
+
+  it('automatically migrates legacy English preset titles to Simplified Chinese across tasks, taskPool, and customTemplates while keeping user-customized titles intact', () => {
+    const legacyState = {
+      schemaVersion: 1,
+      updatedAt: '2026-06-15T05:00:00.000Z',
+      activeProfileId: 'profile-default',
+      settings: { theme: 'dark', resetOffsetMinutes: 0, cycleAnchorWeekStart: '2026-01-05' },
+      profiles: [
+        {
+          id: 'profile-default',
+          name: '主号指挥官',
+          tasks: [
+            {
+              id: 't1',
+              kind: 'recurring',
+              title: 'Secret Tasks',
+              category: 'daily',
+              icon: { kind: 'tactical', badgeId: 'secret-task' },
+              completionMode: { type: 'counter', targetCount: 5 },
+              recurrence: { type: 'daily' },
+              paused: false,
+              order: 0,
+              createdAt: '2026-06-15T05:00:00.000Z',
+              updatedAt: '2026-06-15T05:00:00.000Z',
+            },
+            {
+              id: 't2',
+              kind: 'recurring',
+              title: 'My Custom Task',
+              category: 'daily',
+              icon: { kind: 'tactical', badgeId: 'secret-task' },
+              completionMode: { type: 'checkbox' },
+              recurrence: { type: 'daily' },
+              paused: false,
+              order: 1,
+              createdAt: '2026-06-15T05:00:00.000Z',
+              updatedAt: '2026-06-15T05:00:00.000Z',
+            },
+          ],
+          goals: [],
+          dailyState: { gameDay: '2026-06-15', completedTaskIds: {}, taskCounts: {} },
+          history: [],
+          updatedAt: '2026-06-15T05:00:00.000Z',
+        },
+      ],
+      taskPool: [
+        {
+          id: 'pool-1',
+          kind: 'recurring',
+          title: 'Honor Store',
+          category: 'store',
+          icon: { kind: 'lucide', iconId: 'trophy' },
+          completionMode: { type: 'checkbox' },
+          recurrence: { type: 'lastDayOfMonth' },
+          createdAt: '2026-06-15T05:00:00.000Z',
+          updatedAt: '2026-06-15T05:00:00.000Z',
+        },
+      ],
+      customTemplates: [
+        {
+          id: 'tpl-1',
+          name: '旧模板',
+          tasks: [
+            {
+              kind: 'recurring',
+              title: 'Storm Arena',
+              category: 'arena',
+              icon: { kind: 'tactical', badgeId: 'arena' },
+              completionMode: { type: 'checkbox' },
+              recurrence: { type: 'weekOfCycle', cycleWeeks: 3, activeWeeks: [1] },
+            },
+          ],
+          createdAt: '2026-06-15T05:00:00.000Z',
+          updatedAt: '2026-06-15T05:00:00.000Z',
+        },
+      ],
+      scopedServers: {},
+    };
+
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify(legacyState),
+    });
+
+    const loaded = loadState(storage, new Date('2026-06-15T05:00:00.000Z'));
+    expect(loaded.profiles[0].tasks.map((t) => t.title)).toEqual([
+      '秘密任务',
+      'My Custom Task',
+    ]);
+    expect(loaded.taskPool[0].title).toBe('荣耀商店');
+    expect(loaded.customTemplates[0].tasks[0].title).toBe('风暴竞技场');
   });
 });

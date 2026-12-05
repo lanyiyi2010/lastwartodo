@@ -100,7 +100,7 @@ export function SettingsModal({
               全局设置
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              配置 Game Day 每日重置偏移与全局多周循环基准周
+              配置游戏日每日重置偏移与全局多周循环基准周
             </p>
           </div>
           <button
@@ -195,7 +195,7 @@ export function SettingsModal({
                 <span>多周循环基准周（第 1 周起始日）</span>
               </label>
               <p className="mt-1 text-xs text-[var(--text-muted)]">
-                驱动 Storm Arena（3 周循环第 1 周）与 3v3 Brawl（3 周循环第 2–3 周）等 N 周循环任务。输入任意日期将自动对齐到该周周一 Game Day。
+                驱动风暴竞技场（3 周循环第 1 周）与 3v3 乱斗（3 周循环第 2–3 周）等 N 周循环任务。输入任意日期将自动对齐到该周周一游戏日。
               </p>
               <div className="mt-2.5 flex items-center gap-2">
                 <input
@@ -225,9 +225,9 @@ export function SettingsModal({
 
             <div className="flex flex-wrap gap-2">
               {[
-                { week: 1, label: '本周设为第 1 周 (Storm Arena)' },
-                { week: 2, label: '本周设为第 2 周 (3v3 Brawl)' },
-                { week: 3, label: '本周设为第 3 周 (3v3 Brawl)' },
+                { week: 1, label: '本周设为第 1 周（风暴竞技场）' },
+                { week: 2, label: '本周设为第 2 周（3v3 乱斗）' },
+                { week: 3, label: '本周设为第 3 周（3v3 乱斗）' },
               ].map((option) => {
                 const active = current3WeekIndex === option.week;
                 return (
@@ -264,7 +264,7 @@ export function SettingsModal({
               </span>
             </div>
             <div className="mt-1.5 flex items-center justify-between text-[var(--text-secondary)]">
-              <span>当前 Game Day</span>
+              <span>当前游戏日</span>
               <span className="font-mono font-semibold text-[var(--accent-cyan)]">
                 {snapshot.gameDay}
               </span>

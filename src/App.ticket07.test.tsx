@@ -10,7 +10,7 @@ import {
   GIST_SYNC_STORAGE_KEY,
 } from './domain/sync';
 import { createTestEnvironment } from './test/environment';
-import { openTopModal } from './test/uiHelpers';
+import { openTopModal, switchProfileFromHeader } from './test/uiHelpers';
 
 describe('Ticket 07 — Offline Server Intelligence Modal, Watched Servers Radar & GitHub Gist Skill Exchange', () => {
   it('renders offline Home Server intelligence inside the top-bar modal with zero network requests on load', async () => {
@@ -81,24 +81,24 @@ describe('Ticket 07 — Offline Server Intelligence Modal, Watched Servers Radar
     const homeCard = within(panel).getByRole('region', { name: '本服情报' });
 
     // Server Day, Season, Home Shiny status
-    expect(within(homeCard).getByText(/State#105/)).toBeInTheDocument();
-    expect(within(homeCard).getByText(/Day 258/)).toBeInTheDocument();
-    expect(within(homeCard).getByText(/Season 2 \(S2\)/)).toBeInTheDocument();
+    expect(within(homeCard).getByText('#105')).toBeInTheDocument();
+    expect(within(homeCard).getByText(/第 258 天/)).toBeInTheDocument();
+    expect(within(homeCard).getByText(/第 2 赛季 \(S2\)/)).toBeInTheDocument();
     expect(within(homeCard).getByText(/明天/)).toBeInTheDocument();
 
-    // Today's VS Alliance Duel Theme (Monday = Radar Training)
+    // Today's VS Alliance Duel Theme (Monday = 雷达训练)
     const vsSection = within(homeCard).getByLabelText('今日 VS 主题');
-    expect(within(vsSection).getByText(/Radar Training/)).toBeInTheDocument();
+    expect(within(vsSection).getByText(/雷达训练/)).toBeInTheDocument();
 
     // Bi-Weekly alternating events
     const biWeeklySection = within(homeCard).getByLabelText('双周轮换活动');
-    expect(within(biWeeklySection).getByText(/Zombie Invasion/)).toBeInTheDocument();
-    expect(within(biWeeklySection).getByText(/Rampage Bosses/)).toBeInTheDocument();
-    expect(within(biWeeklySection).getByText(/General's Trial/)).toBeInTheDocument();
-    expect(within(biWeeklySection).getByText(/Doomsday/)).toBeInTheDocument();
+    expect(within(biWeeklySection).getByText(/丧尸入侵/)).toBeInTheDocument();
+    expect(within(biWeeklySection).getByText(/狂暴首领/)).toBeInTheDocument();
+    expect(within(biWeeklySection).getByText(/将军试炼/)).toBeInTheDocument();
+    expect(within(biWeeklySection).getByText(/末日降临/)).toBeInTheDocument();
 
     // Current & Next 4-hour Arms Race slots in both Server Time (UTC-2) and Local Time
-    const armsRaceSection = within(homeCard).getByLabelText('Arms Race 时段');
+    const armsRaceSection = within(homeCard).getByLabelText('军备竞赛时段');
     expect(within(armsRaceSection).getByText(/00:00–04:00/)).toBeInTheDocument();
     expect(within(armsRaceSection).getByText(/10:00–14:00/)).toBeInTheDocument();
     expect(within(armsRaceSection).getByText(/04:00–08:00/)).toBeInTheDocument();
@@ -195,38 +195,38 @@ describe('Ticket 07 — Offline Server Intelligence Modal, Watched Servers Radar
     await user.click(within(panel).getByRole('button', { name: /^添加$/ }));
 
     const chipList = within(panel).getByLabelText('已关注的服务器列表');
-    expect(within(chipList).getByText('State#105')).toBeInTheDocument();
-    expect(within(chipList).getByText('State#112–114')).toBeInTheDocument();
-    expect(within(chipList).getByText('State#204')).toBeInTheDocument();
+    expect(within(chipList).getByText('#105')).toBeInTheDocument();
+    expect(within(chipList).getByText('#112–114')).toBeInTheDocument();
+    expect(within(chipList).getByText('#204')).toBeInTheDocument();
 
-    const radar = within(panel).getByRole('region', { name: '今日 Shiny Tasks 雷达' });
-    expect(within(radar).getByText('State#105')).toBeInTheDocument();
-    expect(within(radar).getByText('State#114')).toBeInTheDocument();
-    expect(within(radar).queryByText('State#112')).not.toBeInTheDocument();
-    expect(within(radar).queryByText('State#113')).not.toBeInTheDocument();
-    expect(within(radar).queryByText('State#204')).not.toBeInTheDocument();
+    const radar = within(panel).getByRole('region', { name: '今日闪亮任务雷达' });
+    expect(within(radar).getByText('#105')).toBeInTheDocument();
+    expect(within(radar).getByText('#114')).toBeInTheDocument();
+    expect(within(radar).queryByText('#112')).not.toBeInTheDocument();
+    expect(within(radar).queryByText('#113')).not.toBeInTheDocument();
+    expect(within(radar).queryByText('#204')).not.toBeInTheDocument();
 
     // Advance clock across UTC-2 Game Day rollover to 2026-06-05
     act(() => {
       env.clock.setNow('2026-06-05T02:00:00.000Z');
     });
 
-    expect(within(radar).getByText('State#112')).toBeInTheDocument();
-    expect(within(radar).getByText('State#204')).toBeInTheDocument();
-    expect(within(radar).queryByText('State#105')).not.toBeInTheDocument();
-    expect(within(radar).queryByText('State#114')).not.toBeInTheDocument();
+    expect(within(radar).getByText('#112')).toBeInTheDocument();
+    expect(within(radar).getByText('#204')).toBeInTheDocument();
+    expect(within(radar).queryByText('#105')).not.toBeInTheDocument();
+    expect(within(radar).queryByText('#114')).not.toBeInTheDocument();
 
-    await user.click(within(chipList).getByRole('button', { name: '移除关注 State#204' }));
-    expect(within(chipList).queryByText('State#204')).not.toBeInTheDocument();
-    expect(within(radar).queryByText('State#204')).not.toBeInTheDocument();
+    await user.click(within(chipList).getByRole('button', { name: '移除关注 #204' }));
+    expect(within(chipList).queryByText('#204')).not.toBeInTheDocument();
+    expect(within(radar).queryByText('#204')).not.toBeInTheDocument();
 
     await user.click(within(modal).getByRole('button', { name: '关闭服务器情报' }));
-    await user.click(screen.getByRole('button', { name: /切换到 Profile 小号/ }));
+    await switchProfileFromHeader(user, '小号');
 
     const altModal = await openTopModal(user, '服务器情报');
     const altChipList = within(altModal).getByLabelText('已关注的服务器列表');
-    expect(within(altChipList).queryByText('State#105')).not.toBeInTheDocument();
-    expect(within(altChipList).queryByText('State#112–114')).not.toBeInTheDocument();
+    expect(within(altChipList).queryByText('#105')).not.toBeInTheDocument();
+    expect(within(altChipList).queryByText('#112–114')).not.toBeInTheDocument();
   });
 
   it('publishes scoped server lookup list to Secret GitHub Gist and pulls skill-fulfilled results, retaining ONLY scoped servers across all Profiles', async () => {
@@ -360,15 +360,15 @@ describe('Ticket 07 — Offline Server Intelligence Modal, Watched Servers Radar
     );
     await within(panel).findByText(/定向同步 5 个目标服务器/);
 
-    // Home Server card immediately displays Day 4 & Shiny Today
+    // Home Server card immediately displays 第 4 天 & 今日闪亮
     const homeCard = within(panel).getByRole('region', { name: '本服情报' });
-    expect(within(homeCard).getByText('Day 4')).toBeInTheDocument();
+    expect(within(homeCard).getByText('第 4 天')).toBeInTheDocument();
     expect(within(homeCard).getByText(/今日闪亮/)).toBeInTheDocument();
 
-    // Radar highlights ONLY State#112 (today) and excludes State#113 (tomorrow)
-    const radar = within(panel).getByRole('region', { name: '今日 Shiny Tasks 雷达' });
-    expect(within(radar).getByText('State#112')).toBeInTheDocument();
-    expect(within(radar).queryByText('State#113')).not.toBeInTheDocument();
+    // Radar highlights ONLY #112 (today) and excludes #113 (tomorrow)
+    const radar = within(panel).getByRole('region', { name: '今日闪亮任务雷达' });
+    expect(within(radar).getByText('#112')).toBeInTheDocument();
+    expect(within(radar).queryByText('#113')).not.toBeInTheDocument();
 
     // Verify persisted storage retains strictly [105, 112, 113, 204, 300] (no 999)
     const persisted = JSON.parse(env.storage.getItem(STORAGE_KEY)!) as {
@@ -443,7 +443,7 @@ describe('Ticket 07 — Offline Server Intelligence Modal, Watched Servers Radar
     await user.clear(serverIdInput);
     await user.type(serverIdInput, '105');
     await user.click(
-      within(calibrationSection).getByRole('radio', { name: /今日 \(Today\)/ }),
+      within(calibrationSection).getByRole('radio', { name: /今日/ }),
     );
     await user.click(
       within(calibrationSection).getByRole('button', { name: '保存手动校准' }),
@@ -476,8 +476,8 @@ describe('Ticket 07 — Offline Server Intelligence Modal, Watched Servers Radar
     // Manual calibration on 105 MUST still take precedence (Today), while 112 updates to Today!
     expect(within(homeCard).getByText(/今日闪亮/)).toBeInTheDocument();
     expect(within(homeCard).getByText(/手动校准生效/)).toBeInTheDocument();
-    const radar = within(panel).getByRole('region', { name: '今日 Shiny Tasks 雷达' });
-    expect(within(radar).getByText('State#112')).toBeInTheDocument();
+    const radar = within(panel).getByRole('region', { name: '今日闪亮任务雷达' });
+    expect(within(radar).getByText('#112')).toBeInTheDocument();
 
     // Clearing manual calibration on 105 restores the imported schedule (Tomorrow)
     await user.clear(serverIdInput);

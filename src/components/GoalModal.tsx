@@ -372,10 +372,10 @@ export function GoalModal({
             </div>
             <div>
               <h2 className="text-base font-bold text-[var(--text-primary)]">
-                {mode === 'create' ? '新增长期大目标 (Goal)' : '编辑长期大目标 (Goal)'}
+                {mode === 'create' ? '新增长期大目标' : '编辑长期大目标'}
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                归属当前 Profile，绝不影响今日任务进度条
+                归属当前角色档案，绝不影响今日任务进度条
               </p>
             </div>
           </div>
@@ -398,17 +398,16 @@ export function GoalModal({
           <div className="tactical-card-elevated flex items-center gap-3.5 rounded-xl p-3">
             <GoalIconBadge
               icon={previewIcon}
-              title={title.trim() || 'Goal 预览'}
+              title={title.trim() || '大目标预览'}
               size="lg"
             />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-bold text-[var(--text-primary)]">
-                {title.trim() || '目标标题预览（例如：将 Adam 升至 5★）'}
+                {title.trim() || '目标标题预览（例如：将英雄升至 5★）'}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
                 <span>
-                  {GOAL_CATEGORIES.find((c) => c.id === category)?.label} (
-                  {GOAL_CATEGORIES.find((c) => c.id === category)?.englishLabel})
+                  {GOAL_CATEGORIES.find((c) => c.id === category)?.label}
                 </span>
                 <span>·</span>
                 <span>{formatGoalProgressSummary(previewProgress)}</span>
@@ -458,9 +457,7 @@ export function GoalModal({
                       className={`h-1.5 w-1.5 rounded-full ${item.dotClass}`}
                       aria-hidden="true"
                     />
-                    <span>
-                      {item.label} {item.englishLabel}
-                    </span>
+                    <span>{item.label}</span>
                   </button>
                 );
               })}
@@ -807,7 +804,7 @@ export function GoalModal({
               className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-amber)] px-4 py-2 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{mode === 'create' ? '保存 Goal' : '保存修改'}</span>
+              <span>{mode === 'create' ? '保存大目标' : '保存修改'}</span>
             </button>
           </div>
         </form>

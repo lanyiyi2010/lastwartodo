@@ -82,7 +82,7 @@ export function AddTaskModal({
         >
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-bold tracking-wide text-[var(--text-primary)]">
-              快速添加每日 Recurring Task
+              快速添加每日周期任务
             </h3>
             <span className="text-[11px] text-[var(--text-muted)]">
               默认每日重置 · 自动加入公共任务池
@@ -103,7 +103,7 @@ export function AddTaskModal({
                 autoFocus
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="快速添加每日任务（如 Secret Tasks、Truck Dispatch）"
+                placeholder="快速添加每日任务（如 秘密任务、军用卡车派遣）"
                 className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-cyan)] focus:outline-none"
               />
             </div>
@@ -208,7 +208,7 @@ export function AddTaskModal({
                   )}
                 </div>
                 <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                  导入内置 Last War 预设包、自定义模板或从公共任务池批量勾选
+                  导入内置预设包、自定义模板或从公共任务池批量勾选
                 </p>
               </div>
             </button>
@@ -219,7 +219,7 @@ export function AddTaskModal({
                 onClose();
                 onOpenTaskPoolManager();
               }}
-              aria-label="管理 Task Pool"
+              aria-label="管理公共任务池"
               className="flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] p-3.5 text-left transition hover:border-[var(--border-accent)]"
             >
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-surface)] text-[var(--accent-emerald)]">
@@ -233,7 +233,7 @@ export function AddTaskModal({
                   </span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                  查看、编辑或跨角色复用公共 Task Pool 中的历史任务
+                  查看、编辑或跨角色复用公共任务池中的历史任务
                 </p>
               </div>
             </button>
