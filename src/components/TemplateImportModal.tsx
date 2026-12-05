@@ -248,30 +248,32 @@ export function TemplateImportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="template-import-modal-heading"
       onClick={onClose}
     >
       <div
-        className="tactical-card flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+        className="tactical-card flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border-b-0 shadow-2xl sm:max-h-[92vh] sm:rounded-2xl sm:border-b"
         onClick={(event) => event.stopPropagation()}
       >
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-[var(--border-subtle)] sm:hidden" />
+
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]">
               <Layers className="h-4.5 w-4.5" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="template-import-modal-heading"
-                className="text-base font-bold text-[var(--text-primary)]"
+                className="truncate text-base font-bold text-[var(--text-primary)]"
               >
                 导入模板 / 共享任务池
               </h2>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="truncate text-xs text-[var(--text-muted)]">
                 目标角色档案：{activeProfile.name} · 导入后均生成独立任务副本，互不影响
               </p>
             </div>
@@ -281,32 +283,32 @@ export function TemplateImportModal({
             type="button"
             onClick={onClose}
             aria-label="关闭模板导入"
-            className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+            className="shrink-0 rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Tab Bar */}
-        <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]/60 px-5 py-2.5">
+        <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]/60 px-3.5 py-2 sm:px-5 sm:py-2.5">
           <div
             role="tablist"
             aria-label="模板来源切换"
-            className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
+            className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 sm:gap-1.5"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'presets'}
               onClick={() => setActiveTab('presets')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition sm:gap-1.5 sm:px-3 sm:text-xs ${
                 activeTab === 'presets'
                   ? 'bg-[var(--accent-cyan)] text-slate-950'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>内置 Last War 预设</span>
+              <Sparkles className="hidden h-3.5 w-3.5 shrink-0 sm:inline" aria-hidden="true" />
+              <span className="truncate">内置 Last War 预设</span>
             </button>
 
             <button
@@ -314,14 +316,14 @@ export function TemplateImportModal({
               role="tab"
               aria-selected={activeTab === 'custom'}
               onClick={() => setActiveTab('custom')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition sm:gap-1.5 sm:px-3 sm:text-xs ${
                 activeTab === 'custom'
                   ? 'bg-[var(--accent-cyan)] text-slate-950'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>自定义模板 ({customTemplates.length})</span>
+              <BookmarkPlus className="hidden h-3.5 w-3.5 shrink-0 sm:inline" aria-hidden="true" />
+              <span className="truncate">自定义模板 ({customTemplates.length})</span>
             </button>
 
             <button
@@ -329,20 +331,20 @@ export function TemplateImportModal({
               role="tab"
               aria-selected={activeTab === 'pool'}
               onClick={() => setActiveTab('pool')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition sm:gap-1.5 sm:px-3 sm:text-xs ${
                 activeTab === 'pool'
                   ? 'bg-[var(--accent-cyan)] text-slate-950'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Database className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>公共任务池 ({taskPool.length})</span>
+              <Database className="hidden h-3.5 w-3.5 shrink-0 sm:inline" aria-hidden="true" />
+              <span className="truncate">公共任务池 ({taskPool.length})</span>
             </button>
           </div>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           {activeTab === 'presets' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 py-2.5">
@@ -795,7 +797,7 @@ export function TemplateImportModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]/60 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]/60 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3">
           <span className="text-[11px] text-[var(--text-muted)]">
             {activeTab === 'presets'
               ? '导入后可自由在当前角色档案中编辑、暂停或调整顺序'

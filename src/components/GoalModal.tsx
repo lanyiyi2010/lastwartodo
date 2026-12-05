@@ -350,7 +350,7 @@ export function GoalModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -362,10 +362,12 @@ export function GoalModal({
         role="dialog"
         aria-modal="true"
         aria-label={mode === 'create' ? '新增长期大目标' : '编辑长期大目标'}
-        className="tactical-card flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+        className="tactical-card flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border-b-0 shadow-2xl sm:max-h-[92vh] sm:rounded-2xl sm:border-b"
       >
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-[var(--border-subtle)] sm:hidden" />
+
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]">
               <Flag className="h-4 w-4" aria-hidden="true" />
@@ -392,7 +394,7 @@ export function GoalModal({
         {/* Form Body */}
         <form
           onSubmit={handleSubmit}
-          className="flex-1 space-y-5 overflow-y-auto px-5 py-4"
+          className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-4"
         >
           {/* Live Preview Banner */}
           <div className="tactical-card-elevated flex items-center gap-3.5 rounded-xl p-3">

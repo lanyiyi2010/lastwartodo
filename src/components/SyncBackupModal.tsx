@@ -202,38 +202,40 @@ export function SyncBackupModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="sync-backup-modal-title"
       onClick={onClose}
     >
       <div
-        className="tactical-card max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl p-5 shadow-2xl"
+        className="tactical-card flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border-b-0 shadow-2xl sm:max-h-[90vh] sm:rounded-2xl sm:border-b"
         onClick={(event) => event.stopPropagation()}
       >
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-[var(--border-subtle)] sm:hidden" />
+
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]">
+        <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3 sm:gap-3 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]">
               <Cloud className="h-4 w-4" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="sync-backup-modal-title"
-                className="text-base font-bold text-[var(--text-primary)]"
+                className="truncate text-base font-bold text-[var(--text-primary)]"
               >
                 云端同步与备份
               </h2>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="truncate text-xs text-[var(--text-muted)]">
                 Secret GitHub Gist 跨设备同步与本地 JSON 完整备份
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${statusMeta.badgeClassName}`}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-semibold sm:px-2.5 ${statusMeta.badgeClassName}`}
             >
               <StatusIcon
                 className={`h-3.5 w-3.5 ${statusMeta.spin ? 'animate-spin' : ''}`}
@@ -252,7 +254,7 @@ export function SyncBackupModal({
           </div>
         </div>
 
-        <div className="mt-4 space-y-5">
+        <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-4">
           {/* Conflict Alert Banner */}
           {hasConflict && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--accent-amber)]/50 bg-[var(--accent-amber-soft)] p-3 text-xs">

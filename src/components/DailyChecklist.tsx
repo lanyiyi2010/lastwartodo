@@ -10,6 +10,7 @@ import {
   Filter,
   GripVertical,
   Minus,
+  MoreHorizontal,
   Pencil,
   Pin,
   Play,
@@ -44,6 +45,7 @@ import type {
   TaskCategoryId,
 } from '../domain/types';
 import { ArchivedLimitedDrawer } from './ArchivedLimitedDrawer';
+import { TaskActionSheet } from './TaskActionSheet';
 import { TaskIconBadge } from './TaskIconBadge';
 import type { TemplateImportTab } from './TemplateImportModal';
 
@@ -157,6 +159,23 @@ export function DailyChecklist({
   const [completedExpanded, setCompletedExpanded] = useState(true);
   const [pausedExpanded, setPausedExpanded] = useState(true);
   const [unscheduledExpanded, setUnscheduledExpanded] = useState(false);
+  const [actionSheetTaskId, setActionSheetTaskId] = useState<string | null>(null);
+
+  const actionSheetTask = useMemo(
+    () =>
+      actionSheetTaskId !== null
+        ? (profile.tasks.find((task) => task.id === actionSheetTaskId) ?? null)
+        : null,
+    [profile.tasks, actionSheetTaskId],
+  );
+
+  const closeActionSheet = () => {
+    setActionSheetTaskId(null);
+  };
+
+  const openActionSheet = (taskId: string) => {
+    setActionSheetTaskId(taskId);
+  };
 
   const archivedExpanded = !(profile.preferences.collapsedPanels.archivedLimited ?? true);
 
@@ -300,6 +319,9 @@ export function DailyChecklist({
       ? Math.min(100, Math.round((counterValue / counterTarget) * 100))
       : 0;
 
+    const isDailyRecurrence =
+      task.kind === 'recurring' && task.recurrence.type === 'daily';
+
     return (
       <li
         key={task.id}
@@ -315,7 +337,7 @@ export function DailyChecklist({
         }
         onDrop={allowReorder ? (event) => handleDrop(event, task) : undefined}
         onDragEnd={allowReorder ? handleDragEnd : undefined}
-        className={`rounded-2xl border px-4 py-3.5 transition ${
+        className={`rounded-2xl border px-3 py-3 transition sm:px-4 sm:py-3.5 ${
           isDragging ? 'opacity-50' : ''
         } ${
           isDragTarget
@@ -329,8 +351,8 @@ export function DailyChecklist({
               : 'tactical-card hover:border-[var(--border-accent)]'
         }`}
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+        <div className="flex items-start justify-between gap-2 sm:flex-wrap sm:gap-3">
+          <div className="flex min-w-0 flex-1 items-start gap-2 sm:gap-2.5">
             {allowReorder ? (
               <span
                 title="拖拽调整任务顺序"
@@ -346,25 +368,27 @@ export function DailyChecklist({
               />
             )}
 
-            {/* Unified Left-Aligned Checkbox for ALL tasks (including Counter Tasks) */}
-            <input
-              type="checkbox"
-              checked={completed}
-              onChange={() =>
-                isCounter ? onCompleteAllCounter(task.id) : onToggleTask(task.id)
-              }
-              aria-label={task.title}
-              title={
-                isCounter
-                  ? completed
-                    ? `取消勾选以重置 ${task.title} 计数`
-                    : `勾选以一键填满 ${task.title} (${counterTarget}/${counterTarget})`
-                  : completed
-                    ? `取消完成 ${task.title}`
-                    : `标记完成 ${task.title}`
-              }
-              className="mt-1.5 h-5 w-5 shrink-0 cursor-pointer rounded border-[var(--border-subtle)] accent-[var(--accent-emerald)]"
-            />
+            {/* Unified Left-Aligned Checkbox for ALL tasks (enlarged 44x44px hit target on mobile) */}
+            <label className="-m-2.5 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center sm:m-0 sm:mt-1.5 sm:h-5 sm:w-5">
+              <input
+                type="checkbox"
+                checked={completed}
+                onChange={() =>
+                  isCounter ? onCompleteAllCounter(task.id) : onToggleTask(task.id)
+                }
+                aria-label={task.title}
+                title={
+                  isCounter
+                    ? completed
+                      ? `取消勾选以重置 ${task.title} 计数`
+                      : `勾选以一键填满 ${task.title} (${counterTarget}/${counterTarget})`
+                    : completed
+                      ? `取消完成 ${task.title}`
+                      : `标记完成 ${task.title}`
+                }
+                className="h-5 w-5 cursor-pointer rounded border-[var(--border-subtle)] accent-[var(--accent-emerald)]"
+              />
+            </label>
 
             <TaskIconBadge
               icon={task.icon}
@@ -376,7 +400,7 @@ export function DailyChecklist({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 {completed && (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/45 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-400/45 dark:bg-emerald-400/20 dark:text-emerald-300">
+                  <span className="hidden items-center gap-1 rounded-md border border-emerald-500/45 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-400/45 dark:bg-emerald-400/20 dark:text-emerald-300 sm:inline-flex">
                     <CheckCircle2 className="h-2.5 w-2.5" aria-hidden="true" />
                     <span>已完成</span>
                   </span>
@@ -385,7 +409,10 @@ export function DailyChecklist({
                 {isLimited && (
                   <span className="inline-flex items-center gap-1 rounded-md border border-[var(--accent-amber)]/45 bg-[var(--accent-amber-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-amber)]">
                     <Pin className="h-2.5 w-2.5" aria-hidden="true" />
-                    <span>{completed ? '限时活动' : '置顶 · 限时活动'}</span>
+                    <span className="sm:hidden">限时</span>
+                    <span className="hidden sm:inline">
+                      {completed ? '限时活动' : '置顶 · 限时活动'}
+                    </span>
                   </span>
                 )}
 
@@ -409,7 +436,11 @@ export function DailyChecklist({
                 </span>
 
                 {recurrenceLabel && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-surface-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
+                  <span
+                    className={`${
+                      isDailyRecurrence ? 'hidden sm:inline-flex' : 'inline-flex'
+                    } items-center gap-1 rounded-md bg-[var(--bg-surface-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]`}
+                  >
                     <Repeat className="h-2.5 w-2.5" aria-hidden="true" />
                     {recurrenceLabel}
                   </span>
@@ -423,13 +454,13 @@ export function DailyChecklist({
               </div>
 
               {deadlineSnapshot && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <div className="mt-1.5 flex flex-nowrap items-center gap-1.5 overflow-hidden text-[11px] sm:flex-wrap sm:overflow-visible">
                   {(() => {
                     const styles = getDeadlineUrgencyStyles(deadlineSnapshot.urgency);
                     return (
                       <span
                         data-deadline-urgency={deadlineSnapshot.urgency}
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono font-semibold tabular-nums ${styles.badgeClass}`}
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-mono font-semibold tabular-nums ${styles.badgeClass}`}
                       >
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${styles.dotClass}`}
@@ -439,17 +470,19 @@ export function DailyChecklist({
                       </span>
                     );
                   })()}
-                  <span className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-surface-elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
-                    <Clock className="h-3 w-3 text-[var(--accent-amber)]" aria-hidden="true" />
-                    <span>{deadlineSnapshot.serverDeadlineLabel} 服</span>
-                    <span className="text-[var(--text-muted)]">/</span>
-                    <span>{deadlineSnapshot.localDeadlineLabel} 本地</span>
+                  <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-md bg-[var(--bg-surface-elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                    <Clock className="h-3 w-3 shrink-0 text-[var(--accent-amber)]" aria-hidden="true" />
+                    <span className="hidden sm:inline">
+                      {deadlineSnapshot.serverDeadlineLabel} 服
+                    </span>
+                    <span className="hidden text-[var(--text-muted)] sm:inline">/</span>
+                    <span className="truncate">{deadlineSnapshot.localDeadlineLabel} 本地</span>
                   </span>
                 </div>
               )}
 
               {timeWindowSnapshot && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <div className="mt-1.5 flex flex-nowrap items-center gap-1.5 overflow-hidden text-[11px] sm:flex-wrap sm:overflow-visible">
                   {(() => {
                     const styles = getTimeWindowStatusStyles(
                       timeWindowSnapshot.status,
@@ -457,7 +490,7 @@ export function DailyChecklist({
                     return (
                       <span
                         data-window-status={timeWindowSnapshot.status}
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold ${styles.badgeClass}`}
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-semibold ${styles.badgeClass}`}
                       >
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${styles.dotClass}`}
@@ -478,18 +511,20 @@ export function DailyChecklist({
                       </span>
                     );
                   })()}
-                  <span className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-surface-elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
-                    <Clock className="h-3 w-3 text-[var(--accent-cyan)]" aria-hidden="true" />
-                    <span>{timeWindowSnapshot.serverRangeLabel} 服</span>
-                    <span className="text-[var(--text-muted)]">/</span>
-                    <span>{timeWindowSnapshot.localRangeLabel} 本地</span>
+                  <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-md bg-[var(--bg-surface-elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                    <Clock className="h-3 w-3 shrink-0 text-[var(--accent-cyan)]" aria-hidden="true" />
+                    <span className="hidden sm:inline">
+                      {timeWindowSnapshot.serverRangeLabel} 服
+                    </span>
+                    <span className="hidden text-[var(--text-muted)] sm:inline">/</span>
+                    <span className="truncate">{timeWindowSnapshot.localRangeLabel} 本地</span>
                   </span>
                 </div>
               )}
 
               {task.notes && (
                 <p
-                  className={`mt-1 text-xs ${
+                  className={`mt-1 line-clamp-2 text-xs sm:line-clamp-none ${
                     completed
                       ? 'text-emerald-900/75 dark:text-emerald-200/75'
                       : 'text-[var(--text-secondary)]'
@@ -501,7 +536,35 @@ export function DailyChecklist({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Mobile Right Cluster: Read-only Counter Progress Badge + Single Action Sheet Button */}
+          <div className="flex shrink-0 items-center gap-1 sm:hidden">
+            {isCounter && (
+              <span
+                data-testid={`mobile-counter-badge-${task.id}`}
+                className={`inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                  completed
+                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : isLimited
+                      ? 'border-[var(--accent-amber)]/45 bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
+                      : 'border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]'
+                }`}
+              >
+                {counterValue}/{counterTarget}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => openActionSheet(task.id)}
+              aria-label={`更多操作 ${task.title}`}
+              title="任务操作"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] active:bg-[var(--bg-surface-hover)]"
+            >
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Desktop Right Cluster: Inline Counter Stepper + Edit & Delete */}
+          <div className="hidden flex-wrap items-center gap-2 sm:flex">
             {isCounter && (
               <div
                 aria-label={`${task.title} 计次控制`}
@@ -590,9 +653,9 @@ export function DailyChecklist({
           <div
             role="group"
             aria-label="任务分类筛选"
-            className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 px-3 py-2"
+            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 px-2.5 py-2 sm:flex-wrap sm:overflow-visible sm:px-3"
           >
-            <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)]">
+            <span className="mr-1 inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium text-[var(--text-muted)]">
               <Filter className="h-3 w-3" aria-hidden="true" />
               <span>分类筛选</span>
             </span>
@@ -601,7 +664,7 @@ export function DailyChecklist({
               type="button"
               aria-pressed={selectedCategory === 'all'}
               onClick={() => setSelectedCategory('all')}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
                 selectedCategory === 'all'
                   ? 'border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] font-semibold text-[var(--accent-cyan)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-accent)] hover:text-[var(--text-primary)]'
@@ -622,7 +685,7 @@ export function DailyChecklist({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
                     active
                       ? 'border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] font-semibold text-[var(--accent-cyan)]'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-accent)] hover:text-[var(--text-primary)]'
@@ -717,7 +780,7 @@ export function DailyChecklist({
                   </span>
                 </div>
                 {pendingTasks.length > 0 && (
-                  <span className="text-[11px] text-[var(--text-muted)]">
+                  <span className="hidden text-[11px] text-[var(--text-muted)] sm:inline">
                     点击左侧勾选框快速完成
                   </span>
                 )}
@@ -869,20 +932,31 @@ export function DailyChecklist({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onEditRecurringTask(task)}
-                        aria-label={`编辑 ${task.title}`}
-                        className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--accent-cyan)]"
+                        onClick={() => openActionSheet(task.id)}
+                        aria-label={`更多操作 ${task.title}`}
+                        title="任务操作"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] sm:hidden"
                       >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteTask(task.id)}
-                        aria-label={`删除 ${task.title}`}
-                        className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--accent-rose-soft)] hover:text-[var(--accent-rose)]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
+                      <div className="hidden items-center gap-1 sm:flex">
+                        <button
+                          type="button"
+                          onClick={() => onEditRecurringTask(task)}
+                          aria-label={`编辑 ${task.title}`}
+                          className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--accent-cyan)]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteTask(task.id)}
+                          aria-label={`删除 ${task.title}`}
+                          className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--accent-rose-soft)] hover:text-[var(--accent-rose)]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                   </li>
                 );
@@ -954,20 +1028,31 @@ export function DailyChecklist({
                     <div className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => onEditRecurringTask(task)}
-                        aria-label={`编辑 ${task.title}`}
-                        className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--accent-cyan)]"
+                        onClick={() => openActionSheet(task.id)}
+                        aria-label={`更多操作 ${task.title}`}
+                        title="任务操作"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] sm:hidden"
                       >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteTask(task.id)}
-                        aria-label={`删除 ${task.title}`}
-                        className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--accent-rose-soft)] hover:text-[var(--accent-rose)]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
+                      <div className="hidden items-center gap-1 sm:flex">
+                        <button
+                          type="button"
+                          onClick={() => onEditRecurringTask(task)}
+                          aria-label={`编辑 ${task.title}`}
+                          className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--accent-cyan)]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteTask(task.id)}
+                          aria-label={`删除 ${task.title}`}
+                          className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--accent-rose-soft)] hover:text-[var(--accent-rose)]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                   </li>
                 );
@@ -989,6 +1074,59 @@ export function DailyChecklist({
         onPurgeTask={onPurgeArchivedLimitedTask}
         onPurgeAll={onPurgeAllArchivedLimitedTasks}
       />
+
+      {/* Mobile Task Bottom Action Sheet */}
+      {(() => {
+        if (!actionSheetTask) {
+          return null;
+        }
+        const isActiveInTodayList = orderedActiveTasks.some(
+          (task) => task.id === actionSheetTask.id,
+        );
+        const sheetIsPaused =
+          actionSheetTask.kind === 'recurring' && actionSheetTask.paused;
+        const sheetIsUnscheduled =
+          actionSheetTask.kind === 'recurring' &&
+          !actionSheetTask.paused &&
+          !isActiveInTodayList;
+        const allowCounter =
+          isActiveInTodayList && actionSheetTask.completionMode.type === 'counter';
+        const counterValue = allowCounter
+          ? getTaskCounterValue(actionSheetTask, profile.dailyState)
+          : 0;
+        const counterTarget =
+          actionSheetTask.completionMode.type === 'counter'
+            ? actionSheetTask.completionMode.targetCount
+            : 1;
+        const subtitle = sheetIsPaused
+          ? '已暂停任务'
+          : sheetIsUnscheduled
+            ? '非今日排期任务'
+            : actionSheetTask.kind === 'limited'
+              ? '限时活动任务'
+              : '周期任务';
+
+        return (
+          <TaskActionSheet
+            task={actionSheetTask}
+            allowCounter={allowCounter}
+            counterValue={counterValue}
+            counterTarget={counterTarget}
+            completed={isTaskCompleted(actionSheetTask, profile.dailyState)}
+            subtitle={subtitle}
+            onAdjustCounter={onAdjustCounter}
+            onEdit={(target) => {
+              if (target.kind === 'limited') {
+                onEditLimitedTask(target);
+              } else {
+                onEditRecurringTask(target);
+              }
+            }}
+            onDelete={onDeleteTask}
+            onClose={closeActionSheet}
+          />
+        );
+      })()}
     </div>
   );
 }

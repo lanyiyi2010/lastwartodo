@@ -561,32 +561,34 @@ export function RecurringTaskModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="task-modal-heading"
       onClick={onClose}
     >
       <div
-        className="tactical-card max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl p-5 shadow-2xl"
+        className="tactical-card flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border-b-0 shadow-2xl sm:max-h-[92vh] sm:rounded-2xl sm:border-b"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-[var(--border-subtle)] sm:hidden" />
+
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3">
             <TaskIconBadge
               icon={previewIcon}
               title={title.trim() || '周期任务'}
               size="md"
             />
-            <div>
+            <div className="min-w-0">
               <h2
                 id="task-modal-heading"
-                className="text-base font-bold text-[var(--text-primary)]"
+                className="truncate text-base font-bold text-[var(--text-primary)]"
               >
                 {headingOverride ??
                   (mode === 'edit' ? '编辑周期任务' : '新建周期 / 计次任务')}
               </h2>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="truncate text-xs text-[var(--text-muted)]">
                 周期预览：{formatRecurrenceSummary(previewRecurrence)}
                 {completionType === 'counter'
                   ? ` · 计次目标 ${targetCountInput || '?'} 次`
@@ -599,13 +601,17 @@ export function RecurringTaskModal({
             type="button"
             onClick={onClose}
             aria-label="关闭任务编辑"
-            className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+            className="shrink-0 rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-5">
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-4"
+        >
           {/* Basic Info */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
@@ -892,7 +898,7 @@ export function RecurringTaskModal({
                     onChange={(event) => setCycleWeeksInput(event.target.value)}
                     className="w-20 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-cyan)] focus:outline-none"
                   />
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => {
@@ -1126,7 +1132,7 @@ export function RecurringTaskModal({
             <div
               role="tablist"
               aria-label="任务图标来源切换"
-              className="grid grid-cols-4 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] p-1"
+              className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] p-1 sm:grid-cols-4"
             >
               <button
                 type="button"

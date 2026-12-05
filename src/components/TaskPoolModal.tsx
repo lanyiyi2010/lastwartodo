@@ -200,30 +200,32 @@ export function TaskPoolModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="task-pool-modal-heading"
       onClick={onClose}
     >
       <div
-        className="tactical-card flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+        className="tactical-card flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border-b-0 shadow-2xl sm:max-h-[90vh] sm:rounded-2xl sm:border-b"
         onClick={(event) => event.stopPropagation()}
       >
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-[var(--border-subtle)] sm:hidden" />
+
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]">
               <Database className="h-4.5 w-4.5" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="task-pool-modal-heading"
-                className="text-base font-bold text-[var(--text-primary)]"
+                className="truncate text-base font-bold text-[var(--text-primary)]"
               >
                 公共任务池管理
               </h2>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="truncate text-xs text-[var(--text-muted)]">
                 共 {taskPool.length} 项共享定义 · 编辑或删除任务池条目不会影响各角色档案已导入的独立副本
               </p>
             </div>
@@ -233,14 +235,14 @@ export function TaskPoolModal({
             type="button"
             onClick={onClose}
             aria-label="关闭任务池管理"
-            className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+            className="shrink-0 rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Search & Filter Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]/60 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]/60 px-4 py-2.5 sm:px-5 sm:py-3">
           <div className="relative min-w-[200px] flex-1">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
@@ -282,7 +284,7 @@ export function TaskPoolModal({
         </div>
 
         {/* Pool Entries List */}
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           {taskPool.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[var(--border-subtle)] px-4 py-12 text-center text-xs text-[var(--text-muted)]">
               任务池目前为空。在任意角色档案新建周期任务或限时活动任务时，系统会自动收录其定义到任务池。
@@ -394,7 +396,7 @@ export function TaskPoolModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]/60 px-5 py-3">
+        <div className="flex items-center justify-end border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]/60 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3">
           <button
             type="button"
             onClick={onClose}

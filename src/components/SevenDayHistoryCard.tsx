@@ -46,7 +46,7 @@ export function SevenDayHistoryCard({
       )}
 
       <div
-        className="grid gap-2"
+        className="grid gap-1 sm:gap-2"
         style={{
           gridTemplateColumns: `repeat(${summary.days.length}, minmax(0, 1fr))`,
         }}
@@ -65,7 +65,7 @@ export function SevenDayHistoryCard({
               key={day.gameDay}
               aria-label={ariaLabel}
               title={ariaLabel}
-              className={`flex flex-col items-center rounded-xl border px-1.5 py-2 transition ${
+              className={`flex flex-col items-center rounded-xl border px-1 py-1.5 transition sm:px-1.5 sm:py-2 ${
                 day.isToday
                   ? 'border-[var(--border-accent)] bg-[var(--accent-cyan-soft)]/50'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]'

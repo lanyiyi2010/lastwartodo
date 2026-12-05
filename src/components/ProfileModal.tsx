@@ -292,18 +292,20 @@ export function ProfileModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="profile-modal-title"
       onClick={onClose}
     >
       <div
-        className="tactical-card max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl p-5 shadow-2xl"
+        className="tactical-card flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border-b-0 shadow-2xl sm:max-h-[90vh] sm:rounded-2xl sm:border-b"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-          <div className="flex items-center gap-2.5">
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-[var(--border-subtle)] sm:hidden" />
+
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
             {mode !== 'list' && (
               <button
                 type="button"
@@ -313,19 +315,19 @@ export function ProfileModal({
                   setFormError(null);
                 }}
                 aria-label="返回角色档案列表"
-                className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+                className="shrink-0 rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
-            <div>
+            <div className="min-w-0">
               <h2
                 id="profile-modal-title"
-                className="text-base font-bold text-[var(--text-primary)]"
+                className="truncate text-base font-bold text-[var(--text-primary)]"
               >
                 {modalTitle}
               </h2>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="truncate text-xs text-[var(--text-muted)]">
                 免登录多角色管理 · 每个角色档案的任务、打卡与偏好完全隔离
               </p>
             </div>
@@ -335,14 +337,15 @@ export function ProfileModal({
             type="button"
             onClick={onClose}
             aria-label="关闭角色档案管理"
-            className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+            className="shrink-0 rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        {mode === 'list' ? (
-          <div className="mt-4 space-y-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-4">
+          {mode === 'list' ? (
+            <div className="space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[var(--text-secondary)]">
                 共 {profiles.length} 个角色档案
@@ -764,6 +767,7 @@ export function ProfileModal({
             </div>
           </form>
         )}
+        </div>
       </div>
     </div>
   );

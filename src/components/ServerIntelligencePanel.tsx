@@ -675,7 +675,7 @@ export function ServerIntelligencePanel({
 
               {/* Core Server Metrics */}
               {homeSnapshot ? (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2">
                     <div className="text-[10px] font-medium text-[var(--text-muted)]">
                       开服天数
@@ -707,7 +707,7 @@ export function ServerIntelligencePanel({
                   </div>
 
                   <div
-                    className={`rounded-lg border px-2.5 py-2 ${
+                    className={`col-span-2 rounded-lg border px-2.5 py-2 sm:col-span-1 ${
                       homeSnapshot.shiny.isToday
                         ? 'border-[var(--accent-amber)]/50 bg-[var(--accent-amber-soft)]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'

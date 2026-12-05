@@ -6,6 +6,12 @@ import { DailyChecklist } from './components/DailyChecklist';
 import { DailyProgressBar } from './components/DailyProgressBar';
 import { GoalsPanel } from './components/GoalsPanel';
 import { Header, type TopModalKind } from './components/Header';
+import {
+  type MobileClockMode,
+  cycleMobileClockMode,
+  loadMobileClockMode,
+  saveMobileClockMode,
+} from './components/mobileClock';
 import { LimitedTimeTaskModal } from './components/LimitedTimeTaskModal';
 import { ProfileModal, type ProfileModalMode } from './components/ProfileModal';
 import { RecurringTaskModal } from './components/RecurringTaskModal';
@@ -142,6 +148,9 @@ export function App({ env, onLockAccessGate }: AppProps) {
   const [isResolvingConflict, setIsResolvingConflict] = useState(false);
   const [localMutationVersion, setLocalMutationVersion] = useState(0);
   const [activeTopModal, setActiveTopModal] = useState<TopModalKind | null>(null);
+  const [mobileClockMode, setMobileClockMode] = useState<MobileClockMode>(() =>
+    loadMobileClockMode(env.storage),
+  );
   const [recurringModalState, setRecurringModalState] = useState<{
     open: boolean;
     mode: 'create' | 'edit';
@@ -705,6 +714,14 @@ export function App({ env, onLockAccessGate }: AppProps) {
         syncStatus={syncStatus}
         activeTopModal={activeTopModal}
         topBadges={topBadges}
+        mobileClockMode={mobileClockMode}
+        onCycleMobileClockMode={() => {
+          setMobileClockMode((prev) => {
+            const next = cycleMobileClockMode(prev);
+            saveMobileClockMode(env.storage, next);
+            return next;
+          });
+        }}
         onOpenTopModal={(modal) =>
           setActiveTopModal((prev) => (prev === modal ? null : modal))
         }
@@ -738,7 +755,7 @@ export function App({ env, onLockAccessGate }: AppProps) {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-5xl space-y-4 px-3.5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:space-y-6 sm:px-6 sm:py-6">
         <DailyProgressBar
           profileName={activeProfile.name}
           homeServerId={activeProfile.homeServerId}

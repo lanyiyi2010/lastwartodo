@@ -44,10 +44,10 @@ export function ArchivedLimitedDrawer({
   const expiredCount = archivedTasks.length - completedCount;
 
   return (
-    <section
-      aria-label="已结束与已归档限时任务"
-      className="tactical-card rounded-2xl p-4"
-    >
+      <section
+        aria-label="已结束与已归档限时任务"
+        className="tactical-card rounded-2xl p-3.5 sm:p-4"
+      >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
