@@ -321,6 +321,10 @@ export function DailyChecklist({
 
     const isDailyRecurrence =
       task.kind === 'recurring' && task.recurrence.type === 'daily';
+    const hasIndependentCycle =
+      task.kind === 'recurring' &&
+      task.recurrence.type === 'weekOfCycle' &&
+      Boolean(task.recurrence.anchorWeekStart);
 
     return (
       <li
@@ -442,7 +446,12 @@ export function DailyChecklist({
                     } items-center gap-1 rounded-md bg-[var(--bg-surface-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]`}
                   >
                     <Repeat className="h-2.5 w-2.5" aria-hidden="true" />
-                    {recurrenceLabel}
+                    <span>{recurrenceLabel}</span>
+                    {hasIndependentCycle && (
+                      <span className="rounded bg-[var(--accent-amber-soft)] px-1 text-[9px] font-bold text-[var(--accent-amber)]">
+                        独立
+                      </span>
+                    )}
                   </span>
                 )}
 
@@ -913,8 +922,14 @@ export function DailyChecklist({
                           >
                             {categoryDef.label}
                           </span>
-                          <span className="text-[10px] text-[var(--text-muted)]">
-                            {formatRecurrenceSummary(task.recurrence)}
+                          <span className="inline-flex items-center gap-1 text-[10px] text-[var(--text-muted)]">
+                            <span>{formatRecurrenceSummary(task.recurrence)}</span>
+                            {task.recurrence.type === 'weekOfCycle' &&
+                              Boolean(task.recurrence.anchorWeekStart) && (
+                                <span className="rounded bg-[var(--accent-amber-soft)] px-1 text-[9px] font-bold text-[var(--accent-amber)]">
+                                  独立
+                                </span>
+                              )}
                           </span>
                         </div>
                       </div>
@@ -1013,8 +1028,14 @@ export function DailyChecklist({
                           <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
                             {task.title}
                           </span>
-                          <span className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
-                            {formatRecurrenceSummary(task.recurrence)}
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
+                            <span>{formatRecurrenceSummary(task.recurrence)}</span>
+                            {task.recurrence.type === 'weekOfCycle' &&
+                              Boolean(task.recurrence.anchorWeekStart) && (
+                                <span className="rounded bg-[var(--accent-amber-soft)] px-1 text-[9px] font-bold text-[var(--accent-amber)]">
+                                  独立
+                                </span>
+                              )}
                           </span>
                           {rangeLabel && (
                             <span className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">

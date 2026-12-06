@@ -24,11 +24,15 @@ import {
   type GameDay,
   WEEKDAY_ORDER_MON_FIRST,
   WEEKDAY_SHORT_LABELS,
+  computeAnchorGameDayForCycleDay,
+  computeAnchorWeekForCurrentWeek,
   evaluateDailyTimeWindow,
   formatRecurrenceSummary,
   getCycleWeekIndex,
+  getEveryNDaysCycleDayIndex,
   isValidDailyTimeWindow,
   isValidGameDay,
+  matchesRecurrenceRule,
 } from '../domain/schedule';
 import {
   DEFAULT_TACTICAL_BADGE_ID,
@@ -112,6 +116,8 @@ export function RecurringTaskModal({
   const [cycleWeeksInput, setCycleWeeksInput] = useState('3');
   const [activeWeeks, setActiveWeeks] = useState<number[]>([1]);
   const [cycleWeekdays, setCycleWeekdays] = useState<Weekday[]>([]);
+  const [independentCycleEnabled, setIndependentCycleEnabled] = useState(false);
+  const [independentCurrentWeek, setIndependentCurrentWeek] = useState(1);
 
   // Daily time window
   const [timeWindowEnabled, setTimeWindowEnabled] = useState(false);
@@ -194,6 +200,29 @@ export function RecurringTaskModal({
           ? [...initialTask.recurrence.weekdays]
           : [],
       );
+      if (
+        initialTask.recurrence.type === 'weekOfCycle' &&
+        initialTask.recurrence.anchorWeekStart &&
+        isValidGameDay(initialTask.recurrence.anchorWeekStart)
+      ) {
+        setIndependentCycleEnabled(true);
+        setIndependentCurrentWeek(
+          getCycleWeekIndex(
+            currentGameDay,
+            initialTask.recurrence.cycleWeeks,
+            initialTask.recurrence.anchorWeekStart,
+          ),
+        );
+      } else {
+        setIndependentCycleEnabled(false);
+        const initCycleWeeks =
+          initialTask.recurrence.type === 'weekOfCycle'
+            ? initialTask.recurrence.cycleWeeks
+            : 3;
+        setIndependentCurrentWeek(
+          getCycleWeekIndex(currentGameDay, initCycleWeeks, cycleAnchorWeekStart),
+        );
+      }
 
       if (initialTask.timeWindow) {
         setTimeWindowEnabled(true);
@@ -258,6 +287,10 @@ export function RecurringTaskModal({
       setCycleWeeksInput('3');
       setActiveWeeks([1]);
       setCycleWeekdays([]);
+      setIndependentCycleEnabled(false);
+      setIndependentCurrentWeek(
+        getCycleWeekIndex(currentGameDay, 3, cycleAnchorWeekStart),
+      );
       setTimeWindowEnabled(false);
       setStartTime('12:00');
       setEndTime('14:00');
@@ -296,6 +329,46 @@ export function RecurringTaskModal({
     return Math.max(2, Math.min(12, num));
   }, [cycleWeeksInput]);
 
+  const parsedIntervalDays = useMemo(() => {
+    const num = Number.parseInt(intervalDaysInput, 10);
+    if (!Number.isFinite(num)) {
+      return 2;
+    }
+    return Math.max(1, Math.min(365, num));
+  }, [intervalDaysInput]);
+
+  const clampedIndependentWeek = Math.max(
+    1,
+    Math.min(parsedCycleWeeks, independentCurrentWeek),
+  );
+
+  const computedIndependentAnchorWeek = useMemo(
+    () =>
+      computeAnchorWeekForCurrentWeek(
+        currentGameDay,
+        clampedIndependentWeek,
+        parsedCycleWeeks,
+      ),
+    [currentGameDay, clampedIndependentWeek, parsedCycleWeeks],
+  );
+
+  const currentEveryNDaysPos = useMemo(
+    () =>
+      isValidGameDay(anchorGameDay)
+        ? getEveryNDaysCycleDayIndex(
+            currentGameDay,
+            parsedIntervalDays,
+            anchorGameDay,
+          )
+        : 1,
+    [currentGameDay, parsedIntervalDays, anchorGameDay],
+  );
+
+  const daysUntilNextEveryNTrigger =
+    currentEveryNDaysPos === 1
+      ? 0
+      : parsedIntervalDays - currentEveryNDaysPos + 1;
+
   const previewRecurrence: RecurrenceRule = useMemo(() => {
     switch (recurrenceType) {
       case 'daily':
@@ -303,10 +376,9 @@ export function RecurringTaskModal({
       case 'weekdays':
         return { type: 'weekdays', weekdays };
       case 'everyNDays': {
-        const interval = Math.max(1, Number.parseInt(intervalDaysInput, 10) || 2);
         return {
           type: 'everyNDays',
-          intervalDays: interval,
+          intervalDays: parsedIntervalDays,
           anchorGameDay: isValidGameDay(anchorGameDay) ? anchorGameDay : currentGameDay,
         };
       }
@@ -325,19 +397,24 @@ export function RecurringTaskModal({
           cycleWeeks: parsedCycleWeeks,
           activeWeeks: filteredActive,
           ...(cycleWeekdays.length > 0 ? { weekdays: cycleWeekdays } : {}),
+          ...(independentCycleEnabled
+            ? { anchorWeekStart: computedIndependentAnchorWeek }
+            : {}),
         };
       }
     }
   }, [
     recurrenceType,
     weekdays,
-    intervalDaysInput,
+    parsedIntervalDays,
     anchorGameDay,
     currentGameDay,
     dayOfMonthInput,
     parsedCycleWeeks,
     activeWeeks,
     cycleWeekdays,
+    independentCycleEnabled,
+    computedIndependentAnchorWeek,
   ]);
 
   const previewIcon: TaskIcon = useMemo(() => {
@@ -363,9 +440,22 @@ export function RecurringTaskModal({
     });
   }, [timeWindowEnabled, startTime, endTime, now, currentGameDay, localTimeZone]);
 
-  const currentCycleWeekPreview = useMemo(
+  const globalCycleWeekPreview = useMemo(
     () => getCycleWeekIndex(currentGameDay, parsedCycleWeeks, cycleAnchorWeekStart),
     [currentGameDay, parsedCycleWeeks, cycleAnchorWeekStart],
+  );
+
+  const currentCycleWeekPreview = independentCycleEnabled
+    ? clampedIndependentWeek
+    : globalCycleWeekPreview;
+
+  const isWeekOfCycleActiveToday = useMemo(
+    () =>
+      previewRecurrence.type === 'weekOfCycle' &&
+      matchesRecurrenceRule(previewRecurrence, currentGameDay, {
+        cycleAnchorWeekStart,
+      }),
+    [previewRecurrence, currentGameDay, cycleAnchorWeekStart],
   );
 
   if (!open) {
@@ -484,6 +574,9 @@ export function RecurringTaskModal({
         cycleWeeks: parsedCycleWeeks,
         activeWeeks: validWeeks,
         ...(cycleWeekdays.length > 0 ? { weekdays: cycleWeekdays } : {}),
+        ...(independentCycleEnabled
+          ? { anchorWeekStart: computedIndependentAnchorWeek }
+          : {}),
       };
     } else {
       recurrence = { type: 'daily' };
@@ -818,38 +911,152 @@ export function RecurringTaskModal({
             )}
 
             {recurrenceType === 'everyNDays' && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="task-interval-days"
-                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    间隔游戏日天数 (N)
-                  </label>
-                  <input
-                    id="task-interval-days"
-                    type="number"
-                    min={1}
-                    max={365}
-                    value={intervalDaysInput}
-                    onChange={(event) => setIntervalDaysInput(event.target.value)}
-                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-cyan)] focus:outline-none"
-                  />
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="task-interval-days"
+                      className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      间隔游戏日天数 (N)
+                    </label>
+                    <input
+                      id="task-interval-days"
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={intervalDaysInput}
+                      onChange={(event) => setIntervalDaysInput(event.target.value)}
+                      className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-cyan)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="task-anchor-game-day"
+                      className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      基准游戏日
+                    </label>
+                    <input
+                      id="task-anchor-game-day"
+                      type="date"
+                      value={anchorGameDay}
+                      onChange={(event) => setAnchorGameDay(event.target.value)}
+                      className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-cyan)] focus:outline-none"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label
-                    htmlFor="task-anchor-game-day"
-                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    基准游戏日
-                  </label>
-                  <input
-                    id="task-anchor-game-day"
-                    type="date"
-                    value={anchorGameDay}
-                    onChange={(event) => setAnchorGameDay(event.target.value)}
-                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-cyan)] focus:outline-none"
-                  />
+
+                <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-3">
+                  <span className="block text-xs font-medium text-[var(--text-secondary)]">
+                    快速设定今日处于循环的第几天（第 1 天 = 今日触发）
+                  </span>
+
+                  {parsedIntervalDays <= 14 ? (
+                    <div
+                      role="group"
+                      aria-label="今日所处循环天数"
+                      className="flex flex-wrap gap-1.5"
+                    >
+                      {Array.from(
+                        { length: parsedIntervalDays },
+                        (_, idx) => idx + 1,
+                      ).map((day) => {
+                        const selected = currentEveryNDaysPos === day;
+                        return (
+                          <button
+                            key={day}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() =>
+                              setAnchorGameDay(
+                                computeAnchorGameDayForCycleDay(
+                                  currentGameDay,
+                                  day,
+                                  parsedIntervalDays,
+                                ),
+                              )
+                            }
+                            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                              selected
+                                ? 'border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]'
+                                : 'border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-accent)]'
+                            }`}
+                          >
+                            {day === 1 ? '第 1 天 · 今日触发' : `第 ${day} 天`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label
+                        htmlFor="task-every-n-current-day"
+                        className="text-xs text-[var(--text-secondary)]"
+                      >
+                        今天是本周期第
+                      </label>
+                      <input
+                        id="task-every-n-current-day"
+                        type="number"
+                        min={1}
+                        max={parsedIntervalDays}
+                        value={currentEveryNDaysPos}
+                        onChange={(event) => {
+                          const parsed = Number.parseInt(event.target.value, 10);
+                          if (Number.isInteger(parsed)) {
+                            setAnchorGameDay(
+                              computeAnchorGameDayForCycleDay(
+                                currentGameDay,
+                                parsed,
+                                parsedIntervalDays,
+                              ),
+                            );
+                          }
+                        }}
+                        className="w-20 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2.5 py-1 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-cyan)] focus:outline-none"
+                      />
+                      <span className="text-xs text-[var(--text-muted)]">
+                        / {parsedIntervalDays} 天
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAnchorGameDay(
+                            computeAnchorGameDayForCycleDay(
+                              currentGameDay,
+                              1,
+                              parsedIntervalDays,
+                            ),
+                          )
+                        }
+                        className="rounded-lg border border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-cyan)] transition hover:brightness-110"
+                      >
+                        设为今日触发（第 1 天）
+                      </button>
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    今日 ({currentGameDay}) 为本周期第{' '}
+                    <span className="font-mono font-semibold text-[var(--accent-cyan)]">
+                      {currentEveryNDaysPos} / {parsedIntervalDays}
+                    </span>{' '}
+                    天 ·{' '}
+                    {daysUntilNextEveryNTrigger === 0 ? (
+                      <span className="font-semibold text-[var(--accent-emerald)]">
+                        今日生效
+                      </span>
+                    ) : (
+                      <span>
+                        距下次触发还有{' '}
+                        <span className="font-mono font-semibold text-[var(--text-primary)]">
+                          {daysUntilNextEveryNTrigger}
+                        </span>{' '}
+                        天
+                      </span>
+                    )}
+                  </p>
                 </div>
               </div>
             )}
@@ -988,13 +1195,88 @@ export function RecurringTaskModal({
                   </div>
                 </div>
 
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  全局基准周起始日：{cycleAnchorWeekStart} · 今日 ({currentGameDay}) 位于当前 {parsedCycleWeeks} 周循环的
-                  <span className="mx-1 font-semibold text-[var(--accent-cyan)]">
-                    第 {currentCycleWeekPreview} 周
-                  </span>
-                  （可在顶部「设置」中校准基准周）。
-                </p>
+                {/* Independent Per-Task Cycle Anchor Switch & Quick Position Picker */}
+                <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-3">
+                  <label className="flex cursor-pointer items-center justify-between gap-2">
+                    <div>
+                      <span className="block text-xs font-semibold text-[var(--text-primary)]">
+                        开启任务独立循环
+                      </span>
+                      <span className="block text-[11px] text-[var(--text-muted)]">
+                        开启后使用本任务专属循环基准，不受顶部「设置」中全局基准周影响
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={independentCycleEnabled}
+                      onChange={(event) => {
+                        const checked = event.target.checked;
+                        if (checked) {
+                          setIndependentCurrentWeek(globalCycleWeekPreview);
+                        }
+                        setIndependentCycleEnabled(checked);
+                      }}
+                      aria-label="开启任务独立循环"
+                      className="h-4 w-4 shrink-0 accent-[var(--accent-cyan)]"
+                    />
+                  </label>
+
+                  {independentCycleEnabled && (
+                    <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
+                      <span className="block text-xs font-medium text-[var(--text-secondary)]">
+                        快速设定本周所处循环位置
+                      </span>
+                      <div
+                        role="group"
+                        aria-label="本周所处独立循环周次"
+                        className="flex flex-wrap gap-1.5"
+                      >
+                        {Array.from(
+                          { length: parsedCycleWeeks },
+                          (_, idx) => idx + 1,
+                        ).map((week) => {
+                          const selected = clampedIndependentWeek === week;
+                          return (
+                            <button
+                              key={week}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => setIndependentCurrentWeek(week)}
+                              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                                selected
+                                  ? 'border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
+                                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-accent)]'
+                              }`}
+                            >
+                              本周设为第 {week} 周
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {independentCycleEnabled
+                      ? `独立基准周一：${computedIndependentAnchorWeek}`
+                      : `全局基准周起始日：${cycleAnchorWeekStart}`}
+                    {' · '}今日 ({currentGameDay}) 位于当前 {parsedCycleWeeks} 周循环的
+                    <span className="mx-1 font-semibold text-[var(--accent-cyan)]">
+                      第 {currentCycleWeekPreview} 周
+                    </span>
+                    ·{' '}
+                    <span
+                      className={
+                        isWeekOfCycleActiveToday
+                          ? 'font-semibold text-[var(--accent-emerald)]'
+                          : 'font-semibold text-[var(--text-secondary)]'
+                      }
+                    >
+                      {isWeekOfCycleActiveToday ? '今日生效' : '今日不生效'}
+                    </span>
+                    {!independentCycleEnabled && '（可在顶部「设置」中校准全局基准周）'}
+                  </p>
+                </div>
               </div>
             )}
           </div>

@@ -202,6 +202,27 @@ export function computeAnchorWeekForCurrentWeek(
   return addGameDays(currentMonday, -(clampedWeek - 1) * 7);
 }
 
+export function getEveryNDaysCycleDayIndex(
+  gameDay: GameDay,
+  intervalDays: number,
+  anchorGameDay: GameDay,
+): number {
+  const safeInterval = Math.max(1, Math.floor(intervalDays));
+  const anchor = isValidGameDay(anchorGameDay) ? anchorGameDay : gameDay;
+  const diff = diffGameDays(gameDay, anchor);
+  return (((diff % safeInterval) + safeInterval) % safeInterval) + 1;
+}
+
+export function computeAnchorGameDayForCycleDay(
+  currentGameDay: GameDay,
+  targetDayIndex: number,
+  intervalDays: number,
+): GameDay {
+  const safeInterval = Math.max(1, Math.floor(intervalDays));
+  const clampedDay = Math.max(1, Math.min(safeInterval, Math.round(targetDayIndex)));
+  return addGameDays(currentGameDay, -(clampedDay - 1));
+}
+
 export function parseTimeOfDayMinutes(value: unknown): number | null {
   if (typeof value !== 'string') {
     return null;

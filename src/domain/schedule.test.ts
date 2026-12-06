@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeAnchorGameDayForCycleDay,
   computeAnchorWeekForCurrentWeek,
   evaluateDailyTimeWindow,
   evaluateLimitedDeadline,
   formatRecurrenceSummary,
   getCycleWeekIndex,
+  getEveryNDaysCycleDayIndex,
   getGameDaySnapshot,
   isRecurringTaskScheduledForGameDay,
   isWithinEffectiveRange,
@@ -256,6 +258,51 @@ describe('Schedule Engine — All Six Game Day Recurrence Rules & Effective Rang
     // Week 2: Wed 2026-06-10 -> General's Trial active, Zombie Invasion inactive
     expect(matchesRecurrenceRule(zombieInvasion, '2026-06-10', { cycleAnchorWeekStart: anchor })).toBe(false);
     expect(matchesRecurrenceRule(generalsTrial, '2026-06-10', { cycleAnchorWeekStart: anchor })).toBe(true);
+
+    // Per-task independent anchorWeekStart overrides global cycleAnchorWeekStart
+    const independentStorm: RecurrenceRule = {
+      type: 'weekOfCycle',
+      cycleWeeks: 3,
+      activeWeeks: [1],
+      anchorWeekStart: computeAnchorWeekForCurrentWeek('2026-06-15', 1, 3), // 2026-06-15 -> Week 1 on 2026-06-15
+    };
+    // Global anchor (2026-06-01) puts 2026-06-15 in Week 3, so global Storm Arena is false,
+    // while independent Storm Arena is in Week 1 -> true!
+    expect(matchesRecurrenceRule(stormArena, '2026-06-15', { cycleAnchorWeekStart: anchor })).toBe(false);
+    expect(matchesRecurrenceRule(independentStorm, '2026-06-15', { cycleAnchorWeekStart: anchor })).toBe(true);
+  });
+
+  it('computes 1-indexed everyNDays cycle day positions and anchor Game Days symmetrically', () => {
+    // 3-day cycle on 2026-06-15
+    const day1Anchor = computeAnchorGameDayForCycleDay('2026-06-15', 1, 3);
+    expect(day1Anchor).toBe('2026-06-15');
+    expect(getEveryNDaysCycleDayIndex('2026-06-15', 3, day1Anchor)).toBe(1);
+    expect(getEveryNDaysCycleDayIndex('2026-06-16', 3, day1Anchor)).toBe(2);
+    expect(getEveryNDaysCycleDayIndex('2026-06-17', 3, day1Anchor)).toBe(3);
+    expect(getEveryNDaysCycleDayIndex('2026-06-18', 3, day1Anchor)).toBe(1);
+
+    const day2Anchor = computeAnchorGameDayForCycleDay('2026-06-15', 2, 3);
+    expect(day2Anchor).toBe('2026-06-14');
+    expect(getEveryNDaysCycleDayIndex('2026-06-15', 3, day2Anchor)).toBe(2);
+    expect(
+      matchesRecurrenceRule(
+        { type: 'everyNDays', intervalDays: 3, anchorGameDay: day2Anchor },
+        '2026-06-15',
+      ),
+    ).toBe(false);
+    expect(
+      matchesRecurrenceRule(
+        { type: 'everyNDays', intervalDays: 3, anchorGameDay: day2Anchor },
+        '2026-06-17',
+      ),
+    ).toBe(true);
+
+    // Future anchor (tomorrow triggers) -> today is Day 3 of 3
+    expect(getEveryNDaysCycleDayIndex('2026-06-15', 3, '2026-06-16')).toBe(3);
+
+    // Clamps out-of-range targetDayIndex safely
+    expect(computeAnchorGameDayForCycleDay('2026-06-15', 99, 3)).toBe('2026-06-13');
+    expect(computeAnchorGameDayForCycleDay('2026-06-15', 0, 3)).toBe('2026-06-15');
   });
 
   it('enforces optional effective start/end Game Day date ranges inclusively', () => {

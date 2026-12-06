@@ -197,7 +197,7 @@ export function SettingsModal({
                 <span>多周循环基准周（第 1 周起始日）</span>
               </label>
               <p className="mt-1 text-xs text-[var(--text-muted)]">
-                驱动风暴竞技场（3 周循环第 1 周）与 3v3 乱斗（3 周循环第 2–3 周）等 N 周循环任务。输入任意日期将自动对齐到该周周一游戏日。
+                驱动风暴竞技场（3 周循环第 1 周）与 3v3 乱斗（3 周循环第 2–3 周）等 N 周循环任务。输入任意日期将自动对齐到该周周一游戏日（已开启任务独立循环的任务不受此处影响）。
               </p>
               <div className="mt-2.5 flex items-center gap-2">
                 <input
