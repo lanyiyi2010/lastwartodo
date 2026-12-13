@@ -11,6 +11,7 @@ import {
 import { evaluateLimitedDeadline } from '../domain/schedule';
 import { getTaskCategoryDefinition } from '../domain/taskAssets';
 import type { LimitedTimeTask } from '../domain/types';
+import { SubtaskCountBadge } from './SubtaskBundleSummary';
 import { TaskIconBadge } from './TaskIconBadge';
 
 interface ArchivedLimitedDrawerProps {
@@ -155,9 +156,7 @@ export function ArchivedLimitedDrawer({
                         {categoryDef.label}
                       </span>
                       {task.subtasks && task.subtasks.length > 0 ? (
-                        <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
-                          含 {task.subtasks.length} 项子任务
-                        </span>
+                        <SubtaskCountBadge count={task.subtasks.length} />
                       ) : (
                         task.completionMode.type === 'counter' && (
                           <span className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">

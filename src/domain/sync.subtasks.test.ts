@@ -284,6 +284,67 @@ describe('Subtasks — Gist Safe Merge & Backup Compatibility', () => {
     expect(mergedOnDay2Task.archiveReason).toBe('completed');
   });
 
+  it('prevents cross-day post-restore resurrection against a pre-archive prior-day completed snapshot while preserving same-day concurrent title edit + completion', () => {
+    const deadline = '2026-06-20T02:00:00.000Z';
+    let base = createInitialState(t0);
+    base = addLimitedTimeTask(
+      base,
+      {
+        title: '战区限时补给',
+        deadlineAt: deadline,
+        subtasks: [
+          { title: '领取补给', completionMode: { type: 'checkbox' } },
+          { title: '完成委托', completionMode: { type: 'counter', targetCount: 2 } },
+        ],
+      },
+      t0,
+    );
+    const taskId = getActiveProfile(base).tasks[0].id;
+    const [sub1, sub2] = (getActiveProfile(base).tasks[0] as LimitedTimeTask).subtasks!;
+
+    // (a) Device B holds pre-archive Day 1 completed snapshot (completedGameDay = 2026-06-15, archivedAt = undefined)
+    let devBDay1Completed = toggleSubtaskCompletion(base, taskId, sub1.id, t1);
+    devBDay1Completed = adjustSubtaskCounter(devBDay1Completed, taskId, sub2.id, 2, t1);
+    const devBTask = getActiveProfile(devBDay1Completed).tasks[0] as LimitedTimeTask;
+    expect(devBTask.completedGameDay).toBe('2026-06-15');
+    expect(devBTask.archivedAt).toBeUndefined();
+
+    // Device A rolls over to Day 2 (auto-archives) and restores the task on Day 2
+    const day2Rollover = new Date('2026-06-16T03:00:00.000Z');
+    const devAArchived = safeMergeAppStates(devBDay1Completed, devBDay1Completed, day2Rollover);
+    const devARestored = restoreLimitedTimeTask(
+      devAArchived,
+      taskId,
+      new Date('2026-06-16T04:00:00.000Z'),
+    );
+
+    const day2Merge = new Date('2026-06-16T04:05:00.000Z');
+    for (const merged of [
+      safeMergeAppStates(devARestored, devBDay1Completed, day2Merge),
+      safeMergeAppStates(devBDay1Completed, devARestored, day2Merge),
+    ]) {
+      const task = getActiveProfile(merged).tasks[0] as LimitedTimeTask;
+      expect(task.archivedAt).toBeUndefined();
+      expect(task.completedAt).toBeUndefined();
+      expect(task.completedGameDay).toBeUndefined();
+      expect(task.subtasks?.every((s) => !s.completed && s.counterValue === 0)).toBe(true);
+    }
+
+    // (b) Same-day title edit on Device A (newer t2, still zero progress) vs completion on Device B (t1) -> must preserve Device B's completion
+    const devASameDayTitleEdit = updateLimitedTimeTask(
+      base,
+      taskId,
+      { title: '战区限时补给（改名）', deadlineAt: deadline },
+      t2,
+    );
+    const mergedSameDay = safeMergeAppStates(devASameDayTitleEdit, devBDay1Completed, tMerge);
+    const sameDayTask = getActiveProfile(mergedSameDay).tasks[0] as LimitedTimeTask;
+    expect(sameDayTask.title).toBe('战区限时补给（改名）');
+    expect(sameDayTask.completedAt).toBe(t1.toISOString());
+    expect(sameDayTask.completedGameDay).toBe('2026-06-15');
+    expect(sameDayTask.subtasks?.every((s) => s.completed)).toBe(true);
+  });
+
   it('suppresses resurrection of deleted parent tasks and absorbed flat tasks (plus their DailyState keys) via tombstones', () => {
     let base = createInitialState(t0);
     base = addRecurringTask(

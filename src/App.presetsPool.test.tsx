@@ -267,4 +267,69 @@ describe('Ticket 04 — Bundled Presets, Shared Task Pool & Custom Templates wit
     expect(within(altChecklist).getByText('0/2')).toBeInTheDocument();
     expect(within(altChecklist).getByText('0/1')).toBeInTheDocument();
   });
+
+  it('shows opt-in capture checkbox (unchecked by default) when editing tasks, upserts updated parent+subtasks into Task Pool when checked, leaves pool untouched when unchecked, and hides checkbox inside TaskPoolModal', async () => {
+    const user = userEvent.setup();
+    const env = createTestEnvironment({
+      initialNow: '2026-06-15T05:00:00.000Z',
+    });
+
+    render(<App env={env} />);
+
+    // Create a flat Recurring Task and a flat Limited-Time Event Task opted out of Task Pool
+    const createRecDialog = await openCreateRecurringModal(user);
+    await user.type(within(createRecDialog).getByLabelText(/任务标题/), '日常巡检');
+    await user.click(within(createRecDialog).getByLabelText(/同时收录到公共任务池/));
+    await user.click(within(createRecDialog).getByRole('button', { name: '创建周期任务' }));
+
+    const createLimDialog = await openCreateLimitedModal(user);
+    await user.type(within(createLimDialog).getByLabelText(/限时任务标题/), '限时演习');
+    await user.click(within(createLimDialog).getByLabelText(/同时收录到公共任务池/));
+    await user.click(within(createLimDialog).getByRole('button', { name: '创建限时任务' }));
+
+    // 1. Edit Recurring Task WITHOUT checking capture -> Task Pool stays empty
+    await user.click(screen.getByRole('button', { name: '编辑 日常巡检' }));
+    const editRecWithoutCapture = screen.getByRole('dialog');
+    const recCaptureCheckbox = within(editRecWithoutCapture).getByLabelText(/同时收录到公共任务池/);
+    expect(recCaptureCheckbox).not.toBeChecked();
+    await user.click(within(editRecWithoutCapture).getByRole('button', { name: '添加子任务' }));
+    await user.type(within(editRecWithoutCapture).getByLabelText('子任务 1 标题'), '检查电厂');
+    await user.click(within(editRecWithoutCapture).getByRole('button', { name: '保存修改' }));
+
+    const emptyPoolModal = await openTaskPoolManagerFromHeader(user);
+    expect(within(emptyPoolModal).queryByText('日常巡检')).not.toBeInTheDocument();
+    await user.click(within(emptyPoolModal).getByRole('button', { name: '完成' }));
+
+    // 2. Edit Recurring Task WITH capture checked -> upserts updated parent+subtasks bundle into Task Pool
+    await user.click(screen.getByRole('button', { name: '编辑 日常巡检' }));
+    const editRecWithCapture = screen.getByRole('dialog');
+    await user.click(within(editRecWithCapture).getByRole('button', { name: '添加子任务' }));
+    await user.type(within(editRecWithCapture).getByLabelText('子任务 2 标题'), '补充燃料');
+    await user.click(within(editRecWithCapture).getByLabelText(/同时收录到公共任务池/));
+    expect(within(editRecWithCapture).getByLabelText(/同时收录到公共任务池/)).toBeChecked();
+    await user.click(within(editRecWithCapture).getByRole('button', { name: '保存修改' }));
+
+    // 3. Edit Limited-Time Event Task WITH capture checked -> upserts bundled limited task into Task Pool
+    await user.click(screen.getByRole('button', { name: '编辑 限时演习' }));
+    const editLimWithCapture = screen.getByRole('dialog');
+    expect(within(editLimWithCapture).getByLabelText(/同时收录到公共任务池/)).not.toBeChecked();
+    await user.click(within(editLimWithCapture).getByRole('button', { name: '添加子任务' }));
+    await user.type(within(editLimWithCapture).getByLabelText('子任务 1 标题'), '演习阶段一');
+    await user.click(within(editLimWithCapture).getByLabelText(/同时收录到公共任务池/));
+    await user.click(within(editLimWithCapture).getByRole('button', { name: '保存修改' }));
+
+    // Verify both bundles exist in Task Pool and editing inside TaskPoolModal hides the capture checkbox
+    const poolModal = await openTaskPoolManagerFromHeader(user);
+    expect(within(poolModal).getByText('日常巡检')).toBeInTheDocument();
+    expect(within(poolModal).getByText('检查电厂')).toBeInTheDocument();
+    expect(within(poolModal).getByText('补充燃料')).toBeInTheDocument();
+    expect(within(poolModal).getByText('含 2 项子任务')).toBeInTheDocument();
+    expect(within(poolModal).getByText('限时演习')).toBeInTheDocument();
+    expect(within(poolModal).getByText('演习阶段一')).toBeInTheDocument();
+    expect(within(poolModal).getByText('含 1 项子任务')).toBeInTheDocument();
+
+    await user.click(within(poolModal).getByRole('button', { name: '编辑任务池条目 日常巡检' }));
+    const poolEditDialog = screen.getByRole('dialog');
+    expect(within(poolEditDialog).queryByLabelText(/同时收录到公共任务池/)).not.toBeInTheDocument();
+  });
 });

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, FolderInput, ListChecks, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, FolderInput, Hash, ListChecks, Plus, Sparkles, Trash2 } from 'lucide-react';
 import type { SubtaskDraft, TaskCompletionMode } from '../domain/types';
 
 export interface SubtaskEditorDraft extends SubtaskDraft {
@@ -535,6 +535,126 @@ export function SubtaskEditorSection({
             })}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+export interface TaskCompletionModeSectionProps {
+  completionType: 'checkbox' | 'counter';
+  onChangeCompletionType: (next: 'checkbox' | 'counter') => void;
+  targetCountInput: string;
+  onChangeTargetCountInput: (next: string) => void;
+  subtaskCount: number;
+  targetInputId: string;
+  accent?: 'cyan' | 'amber';
+  counterPresets?: readonly number[];
+}
+
+export function TaskCompletionModeSection({
+  completionType,
+  onChangeCompletionType,
+  targetCountInput,
+  onChangeTargetCountInput,
+  subtaskCount,
+  targetInputId,
+  accent = 'cyan',
+  counterPresets = [2, 4, 5, 10],
+}: TaskCompletionModeSectionProps) {
+  const isAmber = accent === 'amber';
+  const accentTextClass = isAmber
+    ? 'text-[var(--accent-amber)]'
+    : 'text-[var(--accent-cyan)]';
+  const activeModeBtnClass = isAmber
+    ? 'bg-[var(--accent-amber)] font-semibold text-slate-950'
+    : 'bg-[var(--accent-cyan)] font-semibold text-slate-950';
+  const noticeClass = isAmber
+    ? 'border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)]/50'
+    : 'border-[var(--border-accent)]/40 bg-[var(--accent-cyan-soft)]/50';
+  const inputFocusClass = isAmber
+    ? 'focus:border-[var(--accent-amber)]'
+    : 'focus:border-[var(--accent-cyan)]';
+  const activePresetClass = isAmber
+    ? 'border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
+    : 'border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]';
+
+  return (
+    <div className="tactical-card-elevated rounded-xl p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+          <Hash className={`h-3.5 w-3.5 ${accentTextClass}`} aria-hidden="true" />
+          <span>完成方式</span>
+        </span>
+        {subtaskCount === 0 && (
+          <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
+            <button
+              type="button"
+              aria-pressed={completionType === 'checkbox'}
+              onClick={() => onChangeCompletionType('checkbox')}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                completionType === 'checkbox'
+                  ? activeModeBtnClass
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              勾选模式
+            </button>
+            <button
+              type="button"
+              aria-pressed={completionType === 'counter'}
+              onClick={() => onChangeCompletionType('counter')}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                completionType === 'counter'
+                  ? activeModeBtnClass
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              计次模式
+            </button>
+          </div>
+        )}
+      </div>
+
+      {subtaskCount > 0 ? (
+        <p className={`mt-2 rounded-lg border px-3 py-2 text-xs text-[var(--text-primary)] ${noticeClass}`}>
+          当前任务包含 {subtaskCount} 项子任务，主任务完成状态由全部子任务自动推导（已隐藏主任务独立完成方式）。
+        </p>
+      ) : (
+        completionType === 'counter' && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <label
+              htmlFor={targetInputId}
+              className="text-xs font-medium text-[var(--text-secondary)]"
+            >
+              目标次数
+            </label>
+            <input
+              id={targetInputId}
+              type="number"
+              min={1}
+              max={999}
+              value={targetCountInput}
+              onChange={(event) => onChangeTargetCountInput(event.target.value)}
+              className={`w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-sm text-[var(--text-primary)] focus:outline-none ${inputFocusClass}`}
+            />
+            <div className="flex items-center gap-1.5">
+              {counterPresets.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => onChangeTargetCountInput(String(preset))}
+                  className={`rounded-md border px-2 py-1 font-mono text-xs transition ${
+                    targetCountInput === String(preset)
+                      ? activePresetClass
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {preset}/{preset}
+                </button>
+              ))}
+            </div>
+          </div>
+        )
       )}
     </div>
   );

@@ -1558,6 +1558,11 @@ export function getAbsorbableFlatTasks(
   profile: Profile,
   parentTaskId: string,
   kind: 'recurring' | 'limited',
+): ProfileTask[];
+export function getAbsorbableFlatTasks(
+  profile: Profile,
+  parentTaskId: string,
+  kind: 'recurring' | 'limited',
 ): ProfileTask[] {
   return profile.tasks.filter((task) => {
     if (task.id === parentTaskId || task.kind !== kind) {
@@ -1576,9 +1581,27 @@ export function getAbsorbableFlatTasks(
 function mergeSubtasksWithAbsorbedDrafts(
   hasDraftSubtasks: boolean,
   draftSubtasks: readonly SubtaskDraft[] | undefined,
-  existingSubtasks: readonly (RecurringSubtask | LimitedTimeSubtask)[] | undefined,
+  existingSubtasks: readonly RecurringSubtask[] | undefined,
   absorbedDrafts: readonly SubtaskDraft[],
-): unknown {
+): (RecurringSubtask | SubtaskDraft)[] | undefined;
+function mergeSubtasksWithAbsorbedDrafts(
+  hasDraftSubtasks: boolean,
+  draftSubtasks: readonly SubtaskDraft[] | undefined,
+  existingSubtasks: readonly LimitedTimeSubtask[] | undefined,
+  absorbedDrafts: readonly SubtaskDraft[],
+): (LimitedTimeSubtask | SubtaskDraft)[] | undefined;
+function mergeSubtasksWithAbsorbedDrafts<TSub extends RecurringSubtask | LimitedTimeSubtask>(
+  hasDraftSubtasks: boolean,
+  draftSubtasks: readonly SubtaskDraft[] | undefined,
+  existingSubtasks: readonly TSub[] | undefined,
+  absorbedDrafts: readonly SubtaskDraft[],
+): (TSub | SubtaskDraft)[] | undefined;
+function mergeSubtasksWithAbsorbedDrafts<TSub extends RecurringSubtask | LimitedTimeSubtask>(
+  hasDraftSubtasks: boolean,
+  draftSubtasks: readonly SubtaskDraft[] | undefined,
+  existingSubtasks: readonly TSub[] | undefined,
+  absorbedDrafts: readonly SubtaskDraft[],
+): (TSub | SubtaskDraft)[] | undefined {
   if (hasDraftSubtasks) {
     return [...(draftSubtasks ?? []), ...absorbedDrafts];
   }
@@ -1600,11 +1623,7 @@ function resolveAbsorbedSubtaskDrafts(
     return { absorbedIds, absorbedDrafts };
   }
 
-  const eligible = getAbsorbableFlatTasks(
-    profile,
-    parentTaskId,
-    kind as 'recurring',
-  ) as ProfileTask[];
+  const eligible = getAbsorbableFlatTasks(profile, parentTaskId, kind);
   const eligibleById = new Map(eligible.map((task) => [task.id, task]));
 
   for (const candidateId of absorbTaskIds) {
@@ -1642,6 +1661,37 @@ function resolveAbsorbedSubtaskDrafts(
   }
 
   return { absorbedIds, absorbedDrafts };
+}
+
+function prepareSubtaskAbsorptionForUpdate<TSub extends RecurringSubtask | LimitedTimeSubtask>(
+  profile: Profile,
+  parentTaskId: string,
+  kind: 'recurring' | 'limited',
+  hasDraftSubtasks: boolean,
+  draftSubtasks: readonly SubtaskDraft[] | undefined,
+  existingSubtasks: readonly TSub[] | undefined,
+  absorbTaskIds: readonly string[] | undefined,
+  absorbedTombstoneKeys: string[],
+): {
+  absorbedIds: Set<string>;
+  rawSubtaskDrafts: (TSub | SubtaskDraft)[] | undefined;
+} {
+  const { absorbedIds, absorbedDrafts } = resolveAbsorbedSubtaskDrafts(
+    profile,
+    parentTaskId,
+    kind,
+    absorbTaskIds,
+  );
+  for (const absorbedId of absorbedIds) {
+    absorbedTombstoneKeys.push(`${profile.id}:${absorbedId}`);
+  }
+  const rawSubtaskDrafts = mergeSubtasksWithAbsorbedDrafts(
+    hasDraftSubtasks,
+    draftSubtasks,
+    existingSubtasks,
+    absorbedDrafts,
+  );
+  return { absorbedIds, rawSubtaskDrafts };
 }
 
 export function createProfile(
@@ -1966,6 +2016,26 @@ function captureTaskToPoolIfEnabled(
   );
 }
 
+function finalizeTaskUpdate(
+  nextState: AppState,
+  updatedTask: ProfileTask | null,
+  absorbedTombstoneKeys: readonly string[],
+  captureToTaskPool: boolean | undefined,
+  nowIso: string,
+): AppState {
+  const stateWithTombstones =
+    absorbedTombstoneKeys.length === 0
+      ? nextState
+      : withUpdatedTombstones(
+          nextState,
+          recordTombstones(nextState.tombstones, 'tasks', absorbedTombstoneKeys, nowIso),
+        );
+
+  return captureToTaskPool === true
+    ? captureTaskToPoolIfEnabled(stateWithTombstones, updatedTask, true, nowIso)
+    : stateWithTombstones;
+}
+
 export function addRecurringTask(
   state: AppState,
   draft: RecurringTaskDraft,
@@ -2032,6 +2102,7 @@ export function updateRecurringTask(
   }
   const nowIso = now.toISOString();
   const absorbedTombstoneKeys: string[] = [];
+  let updatedTaskRef: RecurringTask | null = null;
 
   const nextState = updateActiveProfile(state, now, (profile) => {
     const existing = profile.tasks.find((task) => task.id === taskId);
@@ -2044,18 +2115,15 @@ export function updateRecurringTask(
         ? sanitizeCompletionMode(draft.completionMode)
         : existing.completionMode;
 
-    const { absorbedIds, absorbedDrafts } = resolveAbsorbedSubtaskDrafts(
+    const { absorbedIds, rawSubtaskDrafts } = prepareSubtaskAbsorptionForUpdate(
       profile,
       taskId,
       'recurring',
-      draft.absorbTaskIds,
-    );
-
-    const rawSubtaskDrafts = mergeSubtasksWithAbsorbedDrafts(
       'subtasks' in draft,
       draft.subtasks,
       existing.subtasks,
-      absorbedDrafts,
+      draft.absorbTaskIds,
+      absorbedTombstoneKeys,
     );
 
     const nextCompletedTaskIds = { ...profile.dailyState.completedTaskIds };
@@ -2093,7 +2161,6 @@ export function updateRecurringTask(
     for (const absorbedId of absorbedIds) {
       delete nextCompletedTaskIds[absorbedId];
       delete nextTaskCounts[absorbedId];
-      absorbedTombstoneKeys.push(`${profile.id}:${absorbedId}`);
     }
 
     const { subtasks: _prevSubtasks, ...restExisting } = existing;
@@ -2129,6 +2196,7 @@ export function updateRecurringTask(
       paused: draft.paused !== undefined ? Boolean(draft.paused) : existing.paused,
       updatedAt: nowIso,
     };
+    updatedTaskRef = updatedTask;
 
     return {
       ...profile,
@@ -2144,12 +2212,12 @@ export function updateRecurringTask(
     };
   });
 
-  if (absorbedTombstoneKeys.length === 0) {
-    return nextState;
-  }
-  return withUpdatedTombstones(
+  return finalizeTaskUpdate(
     nextState,
-    recordTombstones(nextState.tombstones, 'tasks', absorbedTombstoneKeys, nowIso),
+    updatedTaskRef,
+    absorbedTombstoneKeys,
+    draft.captureToTaskPool,
+    nowIso,
   );
 }
 
@@ -2233,6 +2301,7 @@ export function updateLimitedTimeTask(
   const normalizedDeadline = new Date(Date.parse(draft.deadlineAt)).toISOString();
   const isExpired = Date.parse(normalizedDeadline) <= now.getTime();
   const absorbedTombstoneKeys: string[] = [];
+  let updatedTaskRef: LimitedTimeTask | null = null;
 
   const nextState = updateActiveProfile(state, now, (profile) => {
     const existing = profile.tasks.find((task) => task.id === taskId);
@@ -2240,28 +2309,21 @@ export function updateLimitedTimeTask(
       return profile;
     }
 
-    const { absorbedIds, absorbedDrafts } = resolveAbsorbedSubtaskDrafts(
+    const { absorbedIds, rawSubtaskDrafts } = prepareSubtaskAbsorptionForUpdate(
       profile,
       taskId,
       'limited',
-      draft.absorbTaskIds,
-    );
-
-    const rawSubtaskDrafts = mergeSubtasksWithAbsorbedDrafts(
       'subtasks' in draft,
       draft.subtasks,
       existing.subtasks,
-      absorbedDrafts,
+      draft.absorbTaskIds,
+      absorbedTombstoneKeys,
     );
 
     const nextSubtasks =
       rawSubtaskDrafts !== undefined
         ? normalizeLimitedTimeSubtasks(rawSubtaskDrafts, existing.subtasks)
         : existing.subtasks;
-
-    for (const absorbedId of absorbedIds) {
-      absorbedTombstoneKeys.push(`${profile.id}:${absorbedId}`);
-    }
 
     const nextCompletionMode =
       draft.completionMode !== undefined
@@ -2351,6 +2413,7 @@ export function updateLimitedTimeTask(
       archiveReason,
       updatedAt: nowIso,
     };
+    updatedTaskRef = updatedTask;
 
     return {
       ...profile,
@@ -2361,12 +2424,12 @@ export function updateLimitedTimeTask(
     };
   });
 
-  if (absorbedTombstoneKeys.length === 0) {
-    return nextState;
-  }
-  return withUpdatedTombstones(
+  return finalizeTaskUpdate(
     nextState,
-    recordTombstones(nextState.tombstones, 'tasks', absorbedTombstoneKeys, nowIso),
+    updatedTaskRef,
+    absorbedTombstoneKeys,
+    draft.captureToTaskPool,
+    nowIso,
   );
 }
 
@@ -2800,8 +2863,7 @@ export function adjustCounterTask(
 
     const current = getTaskCounterValue(task, profile.dailyState);
     const target = task.completionMode.targetCount;
-    const upperBound = Math.max(current, target);
-    const nextValue = Math.max(0, Math.min(upperBound, current + Math.trunc(delta)));
+    const nextValue = clampCounterDelta(current, target, delta);
 
     if (task.kind === 'limited') {
       const reachedTarget = nextValue >= target;
@@ -2972,6 +3034,11 @@ export function toggleSubtaskCompletion(
   });
 }
 
+function clampCounterDelta(current: number, target: number, delta: number): number {
+  const upperBound = Math.max(current, target);
+  return Math.max(0, Math.min(upperBound, current + Math.trunc(delta)));
+}
+
 export function adjustSubtaskCounter(
   state: AppState,
   taskId: string,
@@ -2998,11 +3065,7 @@ export function adjustSubtaskCounter(
           }
           const current = sub.counterValue;
           const target = sub.completionMode.targetCount;
-          const upperBound = Math.max(current, target);
-          const nextValue = Math.max(
-            0,
-            Math.min(upperBound, current + Math.trunc(delta)),
-          );
+          const nextValue = clampCounterDelta(current, target, delta);
           return {
             ...sub,
             counterValue: nextValue,
@@ -3020,8 +3083,7 @@ export function adjustSubtaskCounter(
 
     const current = getSubtaskCounterValue(subtask, profile.dailyState);
     const target = subtask.completionMode.targetCount;
-    const upperBound = Math.max(current, target);
-    const nextValue = Math.max(0, Math.min(upperBound, current + Math.trunc(delta)));
+    const nextValue = clampCounterDelta(current, target, delta);
 
     const nextCounts = { ...profile.dailyState.taskCounts };
     if (nextValue === 0) {

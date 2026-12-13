@@ -208,6 +208,7 @@ export function TaskPoolModal({
         localTimeZone={localTimeZone}
         cycleAnchorWeekStart={cycleAnchorWeekStart}
         compressAvatar={compressAvatar}
+        hideCaptureToTaskPool
         onSubmit={(draft) => {
           onUpdatePoolItem(editingItem.id, draft);
         }}
@@ -226,6 +227,7 @@ export function TaskPoolModal({
         now={now}
         localTimeZone={localTimeZone}
         compressAvatar={compressAvatar}
+        hideCaptureToTaskPool
         onSubmit={(draft) => {
           onUpdatePoolItem(editingItem.id, draft);
         }}

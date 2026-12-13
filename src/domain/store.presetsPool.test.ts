@@ -13,6 +13,8 @@ import {
   saveProfileAsCustomTemplate,
   saveState,
   toggleSubtaskCompletion,
+  updateLimitedTimeTask,
+  updateRecurringTask,
   updateTaskPoolItem,
 } from './store';
 
@@ -401,5 +403,115 @@ describe('Store — Subtask Bundles in Shared Task Pool, Custom Templates & Hydr
     ]);
     expect(loaded.taskPool[1].subtasks).toBeUndefined();
     expect(loaded.customTemplates[0].tasks[0].subtasks).toBeUndefined();
+  });
+
+  it('upserts updated parent+subtasks bundle into Task Pool when captureToTaskPool is true on update, and leaves Task Pool untouched when omitted/false', () => {
+    const storage = createMemoryStorage();
+    const t0 = new Date('2026-06-15T05:00:00.000Z');
+    const t1 = new Date('2026-06-15T05:10:00.000Z');
+    const t2 = new Date('2026-06-15T05:20:00.000Z');
+    let state = loadState(storage, t0);
+
+    // Create flat recurring and limited tasks opted out of pool initially, plus a second flat recurring task to absorb
+    state = addRecurringTask(
+      state,
+      {
+        title: '战区备忘',
+        captureToTaskPool: false,
+        completionMode: { type: 'counter', targetCount: 3 },
+      },
+      t0,
+    );
+    state = addRecurringTask(
+      state,
+      {
+        title: '待吸纳步骤',
+        captureToTaskPool: false,
+        completionMode: { type: 'checkbox' },
+      },
+      t0,
+    );
+    state = addLimitedTimeTask(
+      state,
+      {
+        title: '限时特训',
+        deadlineAt: '2026-06-20T02:00:00.000Z',
+        captureToTaskPool: false,
+      },
+      t0,
+    );
+    expect(state.taskPool).toHaveLength(0);
+
+    const [recTask, absorbTarget, limTask] = getActiveProfile(state).tasks;
+
+    // 1. Update recurring task WITHOUT captureToTaskPool -> Task Pool must remain empty
+    state = updateRecurringTask(
+      state,
+      recTask.id,
+      {
+        title: '战区备忘',
+        subtasks: [{ title: '初始步骤', completionMode: { type: 'checkbox' } }],
+      },
+      t1,
+    );
+    // Update limited task with captureToTaskPool: false -> Task Pool must remain empty
+    state = updateLimitedTimeTask(
+      state,
+      limTask.id,
+      {
+        title: '限时特训',
+        deadlineAt: '2026-06-20T02:00:00.000Z',
+        captureToTaskPool: false,
+        subtasks: [{ title: '阶段一', completionMode: { type: 'checkbox' } }],
+      },
+      t1,
+    );
+    expect(state.taskPool).toHaveLength(0);
+
+    // 2. Update recurring task WITH captureToTaskPool: true (editing subtasks + absorbing flat task) -> captured into Task Pool
+    state = updateRecurringTask(
+      state,
+      recTask.id,
+      {
+        title: '战区备忘',
+        captureToTaskPool: true,
+        subtasks: [
+          {
+            id: getActiveProfile(state).tasks[0].subtasks![0].id,
+            title: '初始步骤（已改）',
+            completionMode: { type: 'counter', targetCount: 4 },
+          },
+        ],
+        absorbTaskIds: [absorbTarget.id],
+      },
+      t2,
+    );
+    // Update limited task WITH captureToTaskPool: true -> captured into Task Pool
+    state = updateLimitedTimeTask(
+      state,
+      limTask.id,
+      {
+        title: '限时特训',
+        deadlineAt: '2026-06-20T02:00:00.000Z',
+        captureToTaskPool: true,
+        subtasks: [
+          { title: '阶段一', completionMode: { type: 'checkbox' } },
+          { title: '阶段二', completionMode: { type: 'counter', targetCount: 5 } },
+        ],
+      },
+      t2,
+    );
+
+    expect(state.taskPool).toHaveLength(2);
+    const recPool = state.taskPool.find((i) => i.kind === 'recurring')!;
+    const limPool = state.taskPool.find((i) => i.kind === 'limited')!;
+    expect(recPool.subtasks).toEqual([
+      { title: '初始步骤（已改）', completionMode: { type: 'counter', targetCount: 4 } },
+      { title: '待吸纳步骤', completionMode: { type: 'checkbox' } },
+    ]);
+    expect(limPool.subtasks).toEqual([
+      { title: '阶段一', completionMode: { type: 'checkbox' } },
+      { title: '阶段二', completionMode: { type: 'counter', targetCount: 5 } },
+    ]);
   });
 });

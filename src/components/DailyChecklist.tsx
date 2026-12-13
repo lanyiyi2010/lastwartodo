@@ -50,6 +50,7 @@ import type {
 import { ArchivedLimitedDrawer } from './ArchivedLimitedDrawer';
 import { TaskActionSheet } from './TaskActionSheet';
 import { TaskIconBadge } from './TaskIconBadge';
+import { SubtaskCountBadge } from './SubtaskBundleSummary';
 import type { TemplateImportTab } from './TemplateImportModal';
 
 interface DailyChecklistProps {
@@ -180,9 +181,7 @@ export function DailyChecklist({
 
   const renderInactiveSubtaskBadge = (task: RecurringTask) =>
     task.subtasks && task.subtasks.length > 0 ? (
-      <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
-        含 {task.subtasks.length} 项子任务
-      </span>
+      <SubtaskCountBadge count={task.subtasks.length} />
     ) : null;
 
   const actionSheetTask = useMemo(

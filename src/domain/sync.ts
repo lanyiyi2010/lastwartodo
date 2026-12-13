@@ -455,11 +455,21 @@ interface LimitedTaskMergeContext {
 function isPostArchiveLimitedRestore(
   primary: LimitedTimeTask,
   secondary: LimitedTimeTask,
+  ctx: LimitedTaskMergeContext,
 ): boolean {
-  if (!secondary.archivedAt || primary.archivedAt || primary.completedAt) {
+  if (primary.archivedAt || primary.completedAt) {
     return false;
   }
-  if (compareIsoTimestamps(primary.updatedAt, secondary.archivedAt) <= 0) {
+  const secondaryPriorDayCompleted = Boolean(
+    secondary.completedAt &&
+      secondary.completedGameDay &&
+      secondary.completedGameDay < ctx.currentGameDay,
+  );
+  if (!secondary.archivedAt && !secondaryPriorDayCompleted) {
+    return false;
+  }
+  const restoreAnchorAt = secondary.archivedAt ?? secondary.completedAt;
+  if (!restoreAnchorAt || compareIsoTimestamps(primary.updatedAt, restoreAnchorAt) <= 0) {
     return false;
   }
   if (primary.subtasks && primary.subtasks.length > 0) {
@@ -552,7 +562,7 @@ function mergeLimitedTaskLifecycle(
   const secondary = cmp > 0 ? localTask : remoteTask;
 
   // Preserve explicit post-archive restore on newer version without resurrecting pre-restore progress
-  if (cmp !== 0 && isPostArchiveLimitedRestore(primary, secondary)) {
+  if (cmp !== 0 && isPostArchiveLimitedRestore(primary, secondary, ctx)) {
     return primary;
   }
 

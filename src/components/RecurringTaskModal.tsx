@@ -2,7 +2,6 @@ import {
   Calendar,
   Check,
   Clock,
-  Hash,
   Image as ImageIcon,
   Link2,
   Pause,
@@ -50,7 +49,6 @@ import type {
   RecurringTaskDraft,
   TacticalBadgeId,
   TaskCategoryId,
-  TaskCompletionMode,
   TaskIcon,
   TaskLucideIconId,
   Weekday,
@@ -65,6 +63,7 @@ import {
   type AbsorbableTaskOption,
   type SubtaskEditorDraft,
   SubtaskEditorSection,
+  TaskCompletionModeSection,
   createConvertedSubtaskEditorDraft,
   resolveModalCompletionAndSubtasks,
   toSubtaskEditorDrafts,
@@ -82,6 +81,7 @@ interface RecurringTaskModalProps {
   compressAvatar: AvatarCompressorFn;
   currentTaskProgress?: { completed: boolean; counterValue: number };
   absorbableTasks?: AbsorbableTaskOption[];
+  hideCaptureToTaskPool?: boolean;
   onSubmit: (draft: RecurringTaskDraft) => void;
   onTogglePause?: () => void;
   onClose: () => void;
@@ -106,6 +106,7 @@ export function RecurringTaskModal({
   compressAvatar,
   currentTaskProgress,
   absorbableTasks,
+  hideCaptureToTaskPool = false,
   onSubmit,
   onTogglePause,
   onClose,
@@ -169,6 +170,7 @@ export function RecurringTaskModal({
       setTitle(initialTask.title);
       setNotes(initialTask.notes ?? '');
       setCategory(initialTask.category);
+      setCaptureToTaskPool(false);
 
       if (initialTask.completionMode.type === 'counter') {
         setCompletionType('counter');
@@ -668,7 +670,7 @@ export function RecurringTaskModal({
       recurrence,
       timeWindow,
       effectiveRange,
-      ...(mode === 'create' ? { captureToTaskPool } : {}),
+      ...(!hideCaptureToTaskPool ? { captureToTaskPool } : {}),
     });
     onClose();
   };
@@ -794,84 +796,16 @@ export function RecurringTaskModal({
           </div>
 
           {/* Completion Mode (Checkbox vs Counter Task) — hidden when Subtasks exist */}
-          <div className="tactical-card-elevated rounded-xl p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                <Hash className="h-3.5 w-3.5 text-[var(--accent-cyan)]" aria-hidden="true" />
-                <span>完成方式</span>
-              </span>
-              {subtaskDrafts.length === 0 && selectedAbsorbTaskIds.length === 0 && (
-                <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
-                  <button
-                    type="button"
-                    aria-pressed={completionType === 'checkbox'}
-                    onClick={() => setCompletionType('checkbox')}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                      completionType === 'checkbox'
-                        ? 'bg-[var(--accent-cyan)] font-semibold text-slate-950'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    勾选模式
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={completionType === 'counter'}
-                    onClick={() => setCompletionType('counter')}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                      completionType === 'counter'
-                        ? 'bg-[var(--accent-cyan)] font-semibold text-slate-950'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    计次模式
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {subtaskDrafts.length + selectedAbsorbTaskIds.length > 0 ? (
-              <p className="mt-2 rounded-lg border border-[var(--border-accent)]/40 bg-[var(--accent-cyan-soft)]/50 px-3 py-2 text-xs text-[var(--text-primary)]">
-                当前任务包含 {subtaskDrafts.length + selectedAbsorbTaskIds.length} 项子任务，主任务完成状态由全部子任务自动推导（已隐藏主任务独立完成方式）。
-              </p>
-            ) : (
-              completionType === 'counter' && (
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  <label
-                    htmlFor="task-counter-target"
-                    className="text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    目标次数
-                  </label>
-                  <input
-                    id="task-counter-target"
-                    type="number"
-                    min={1}
-                    max={999}
-                    value={targetCountInput}
-                    onChange={(event) => setTargetCountInput(event.target.value)}
-                    className="w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-cyan)] focus:outline-none"
-                  />
-                  <div className="flex items-center gap-1.5">
-                    {[2, 4, 5, 10].map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setTargetCountInput(String(preset))}
-                        className={`rounded-md border px-2 py-1 font-mono text-xs transition ${
-                          targetCountInput === String(preset)
-                            ? 'border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]'
-                            : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {preset}/{preset}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )
-            )}
-          </div>
+          <TaskCompletionModeSection
+            completionType={completionType}
+            onChangeCompletionType={setCompletionType}
+            targetCountInput={targetCountInput}
+            onChangeTargetCountInput={setTargetCountInput}
+            subtaskCount={subtaskDrafts.length + selectedAbsorbTaskIds.length}
+            targetInputId="task-counter-target"
+            accent="cyan"
+            counterPresets={[2, 4, 5, 10]}
+          />
 
           {/* Subtasks Editor */}
           <SubtaskEditorSection
@@ -1657,7 +1591,7 @@ export function RecurringTaskModal({
             )}
           </div>
 
-          {mode === 'create' && (
+          {!hideCaptureToTaskPool && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 py-2.5">
               <div>
                 <label
@@ -1667,7 +1601,9 @@ export function RecurringTaskModal({
                   同时收录到公共任务池
                 </label>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  默认开启：切换其他角色档案时可直接浏览并克隆独立副本，无需重复录入
+                  {mode === 'edit'
+                    ? '勾选后将把本次修改后的任务（含子任务）收录或更新到公共任务池，供其他角色档案导入'
+                    : '默认开启：切换其他角色档案时可直接浏览并克隆独立副本，无需重复录入'}
                 </p>
               </div>
               <input
