@@ -132,6 +132,7 @@ export interface RecurringTaskDraft {
   icon?: TaskIcon;
   completionMode?: TaskCompletionMode;
   subtasks?: SubtaskDraft[];
+  absorbTaskIds?: string[];
   recurrence?: RecurrenceRule;
   timeWindow?: DailyTimeWindow;
   effectiveRange?: EffectiveDateRange;
@@ -176,6 +177,7 @@ export interface LimitedTimeTaskDraft {
   icon?: TaskIcon;
   completionMode?: TaskCompletionMode;
   subtasks?: SubtaskDraft[];
+  absorbTaskIds?: string[];
   /** Explicit expiration instant in UTC ISO format */
   deadlineAt: string;
   /** Whether creating this task also captures/upserts it into the shared Task Pool (defaults to true) */

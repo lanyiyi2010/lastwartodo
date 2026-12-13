@@ -1,9 +1,17 @@
-import { ArrowDown, ArrowUp, ListChecks, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, FolderInput, ListChecks, Plus, Sparkles, Trash2 } from 'lucide-react';
 import type { SubtaskDraft, TaskCompletionMode } from '../domain/types';
 
 export interface SubtaskEditorDraft extends SubtaskDraft {
   localKey: string;
   targetCountInput: string;
+}
+
+export interface AbsorbableTaskOption {
+  id: string;
+  title: string;
+  notes?: string;
+  completionMode: TaskCompletionMode;
+  progressLabel: string;
 }
 
 let nextSubtaskKeySeq = 1;
@@ -20,6 +28,41 @@ export function createEmptySubtaskEditorDraft(): SubtaskEditorDraft {
     notes: '',
     completionMode: { type: 'checkbox' },
     targetCountInput: '5',
+  };
+}
+
+export function createConvertedSubtaskEditorDraft(
+  source: {
+    title: string;
+    notes?: string;
+    completionMode: TaskCompletionMode;
+  },
+  progress: {
+    completed: boolean;
+    counterValue: number;
+  },
+): SubtaskEditorDraft {
+  return {
+    localKey: createLocalKey(),
+    title: source.title,
+    notes: source.notes ?? '',
+    completionMode:
+      source.completionMode.type === 'counter'
+        ? { type: 'counter', targetCount: source.completionMode.targetCount }
+        : { type: 'checkbox' },
+    targetCountInput:
+      source.completionMode.type === 'counter'
+        ? String(source.completionMode.targetCount)
+        : '5',
+    seedProgress:
+      source.completionMode.type === 'counter'
+        ? {
+            completed: progress.completed,
+            counterValue: progress.counterValue,
+          }
+        : {
+            completed: progress.completed,
+          },
   };
 }
 
@@ -96,16 +139,83 @@ export function validateAndNormalizeSubtaskDrafts(
   return { ok: true, subtasks };
 }
 
+export function resolveModalCompletionAndSubtasks(
+  subtaskDrafts: readonly SubtaskEditorDraft[],
+  selectedAbsorbTaskIds: readonly string[],
+  completionType: 'checkbox' | 'counter',
+  targetCountInput: string,
+):
+  | {
+      ok: true;
+      completionMode: TaskCompletionMode;
+      subtasks: SubtaskDraft[];
+    }
+  | { ok: false; error: string } {
+  const hasDraftSubtasks = subtaskDrafts.length > 0;
+  const willHaveSubtasks = hasDraftSubtasks || selectedAbsorbTaskIds.length > 0;
+
+  if (hasDraftSubtasks) {
+    const validation = validateAndNormalizeSubtaskDrafts(subtaskDrafts);
+    if (!validation.ok) {
+      return validation;
+    }
+    return {
+      ok: true,
+      completionMode: { type: 'checkbox' },
+      subtasks: validation.subtasks,
+    };
+  }
+
+  if (willHaveSubtasks) {
+    return {
+      ok: true,
+      completionMode: { type: 'checkbox' },
+      subtasks: [],
+    };
+  }
+
+  if (completionType === 'counter') {
+    const parsedTarget = Number.parseInt(targetCountInput, 10);
+    if (!Number.isInteger(parsedTarget) || parsedTarget < 1 || parsedTarget > 999) {
+      return {
+        ok: false,
+        error: '计次任务目标次数必须为 1 ~ 999 之间的整数。',
+      };
+    }
+    return {
+      ok: true,
+      completionMode: { type: 'counter', targetCount: parsedTarget },
+      subtasks: [],
+    };
+  }
+
+  return {
+    ok: true,
+    completionMode: { type: 'checkbox' },
+    subtasks: [],
+  };
+}
+
 export interface SubtaskEditorSectionProps {
   subtasks: SubtaskEditorDraft[];
   onChange: (next: SubtaskEditorDraft[]) => void;
   accent?: 'cyan' | 'amber';
+  canConvertCurrentTask?: boolean;
+  onConvertCurrentTask?: () => void;
+  absorbableTasks?: AbsorbableTaskOption[];
+  selectedAbsorbTaskIds?: string[];
+  onToggleAbsorbTask?: (taskId: string) => void;
 }
 
 export function SubtaskEditorSection({
   subtasks,
   onChange,
   accent = 'cyan',
+  canConvertCurrentTask = false,
+  onConvertCurrentTask,
+  absorbableTasks,
+  selectedAbsorbTaskIds = [],
+  onToggleAbsorbTask,
 }: SubtaskEditorSectionProps) {
   const isAmber = accent === 'amber';
   const accentTextClass = isAmber
@@ -120,6 +230,13 @@ export function SubtaskEditorSection({
   const addBtnClass = isAmber
     ? 'border-[var(--accent-amber)]/45 bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
     : 'border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]';
+  const accentCheckClass = isAmber
+    ? 'accent-[var(--accent-amber)]'
+    : 'accent-[var(--accent-cyan)]';
+  const activeCardClass = isAmber
+    ? 'border-[var(--accent-amber)]/60 bg-[var(--accent-amber-soft)]/30'
+    : 'border-[var(--accent-cyan)]/60 bg-[var(--accent-cyan-soft)]/30';
+  const selectedAbsorbSet = new Set(selectedAbsorbTaskIds);
 
   const handleAdd = () => {
     onChange([...subtasks, createEmptySubtaskEditorDraft()]);
@@ -161,14 +278,26 @@ export function SubtaskEditorSection({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={handleAdd}
-          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition hover:brightness-110 ${addBtnClass}`}
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>添加子任务</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {canConvertCurrentTask && onConvertCurrentTask && (
+            <button
+              type="button"
+              onClick={onConvertCurrentTask}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-accent)] hover:brightness-110"
+            >
+              <Sparkles className={`h-3.5 w-3.5 ${accentTextClass}`} aria-hidden="true" />
+              <span>将当前任务转为首条子任务</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleAdd}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition hover:brightness-110 ${addBtnClass}`}
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>添加子任务</span>
+          </button>
+        </div>
       </div>
 
       {subtasks.length === 0 ? (
@@ -344,6 +473,67 @@ export function SubtaskEditorSection({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {absorbableTasks && absorbableTasks.length > 0 && onToggleAbsorbTask && (
+        <div
+          role="group"
+          aria-label="吸纳已有任务为子任务"
+          className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+              <FolderInput className={`h-3.5 w-3.5 ${accentTextClass}`} aria-hidden="true" />
+              <span>吸纳已有任务为子任务</span>
+            </span>
+            {selectedAbsorbTaskIds.length > 0 && (
+              <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
+                已选 {selectedAbsorbTaskIds.length} 项（保存后合并并删除原任务）
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            勾选同类型且尚无子任务的扁平任务，保存时将保留其当前进度转为子任务，并移除原独立任务。
+          </p>
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {absorbableTasks.map((option) => {
+              const checked = selectedAbsorbSet.has(option.id);
+              return (
+                <label
+                  key={option.id}
+                  className={`flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 transition ${
+                    checked
+                      ? activeCardClass
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] hover:border-[var(--border-accent)]'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => onToggleAbsorbTask(option.id)}
+                    aria-label={`吸纳 ${option.title}`}
+                    className={`mt-0.5 h-4 w-4 shrink-0 cursor-pointer ${accentCheckClass}`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="truncate text-xs font-medium text-[var(--text-primary)]">
+                        {option.title}
+                      </span>
+                      <span className="shrink-0 rounded bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
+                        {option.progressLabel}
+                      </span>
+                    </div>
+                    {option.notes && (
+                      <p className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">
+                        {option.notes}
+                      </p>
+                    )}
+                  </div>
+                </label>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
