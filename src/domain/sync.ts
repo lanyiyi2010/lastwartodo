@@ -1,4 +1,5 @@
 import type { FetchFn, StorageAdapter } from '../env/types';
+import { type GameDay, getGameDaySnapshot } from './schedule';
 import {
   SERVER_EXCHANGE_FILENAME,
   type ScopedServerSyncResult,
@@ -25,6 +26,9 @@ import type {
   DailyHistoryEntry,
   DailyState,
   Goal,
+  LimitedTaskArchiveReason,
+  LimitedTimeSubtask,
+  LimitedTimeTask,
   Profile,
   ProfilePreferences,
   ProfileTask,
@@ -443,11 +447,193 @@ function mergeByIdAndUpdatedAt<T extends { id: string; updatedAt: string }>(
   return merged;
 }
 
+interface LimitedTaskMergeContext {
+  nowIso: string;
+  currentGameDay: GameDay;
+}
+
+function isPostArchiveLimitedRestore(
+  primary: LimitedTimeTask,
+  secondary: LimitedTimeTask,
+): boolean {
+  if (!secondary.archivedAt || primary.archivedAt || primary.completedAt) {
+    return false;
+  }
+  if (compareIsoTimestamps(primary.updatedAt, secondary.archivedAt) <= 0) {
+    return false;
+  }
+  if (primary.subtasks && primary.subtasks.length > 0) {
+    return primary.subtasks.every((sub) => !sub.completed && sub.counterValue === 0);
+  }
+  return primary.counterValue === 0;
+}
+
+function mergeLimitedSubtaskProgress(
+  sub: LimitedTimeSubtask,
+  otherSub: LimitedTimeSubtask | undefined,
+): LimitedTimeSubtask {
+  if (sub.completionMode.type === 'counter') {
+    const rawMax = Math.max(sub.counterValue, otherSub?.counterValue ?? 0);
+    const counterValue = Math.min(Math.max(0, Math.floor(rawMax)), sub.completionMode.targetCount);
+    return {
+      ...sub,
+      counterValue,
+      completed: counterValue >= sub.completionMode.targetCount,
+    };
+  }
+  return {
+    ...sub,
+    completed: Boolean(sub.completed || otherSub?.completed),
+    counterValue: 0,
+  };
+}
+
+function deriveCompletedStamp(
+  localTask: LimitedTimeTask,
+  remoteTask: LimitedTimeTask,
+  ctx: LimitedTaskMergeContext,
+): { completedAt: string; completedGameDay: GameDay } {
+  const localCompletedAt = localTask.completedAt;
+  const remoteCompletedAt = remoteTask.completedAt;
+
+  if (localCompletedAt && remoteCompletedAt) {
+    const cmp = compareIsoTimestamps(remoteCompletedAt, localCompletedAt);
+    if (cmp > 0) {
+      return {
+        completedAt: remoteCompletedAt,
+        completedGameDay:
+          remoteTask.completedGameDay ?? localTask.completedGameDay ?? ctx.currentGameDay,
+      };
+    }
+    if (cmp < 0) {
+      return {
+        completedAt: localCompletedAt,
+        completedGameDay:
+          localTask.completedGameDay ?? remoteTask.completedGameDay ?? ctx.currentGameDay,
+      };
+    }
+    const maxGameDay =
+      localTask.completedGameDay && remoteTask.completedGameDay
+        ? localTask.completedGameDay >= remoteTask.completedGameDay
+          ? localTask.completedGameDay
+          : remoteTask.completedGameDay
+        : (localTask.completedGameDay ?? remoteTask.completedGameDay ?? ctx.currentGameDay);
+    return {
+      completedAt: localCompletedAt,
+      completedGameDay: maxGameDay,
+    };
+  }
+
+  if (localCompletedAt) {
+    return {
+      completedAt: localCompletedAt,
+      completedGameDay: localTask.completedGameDay ?? ctx.currentGameDay,
+    };
+  }
+  if (remoteCompletedAt) {
+    return {
+      completedAt: remoteCompletedAt,
+      completedGameDay: remoteTask.completedGameDay ?? ctx.currentGameDay,
+    };
+  }
+  return {
+    completedAt: ctx.nowIso,
+    completedGameDay: ctx.currentGameDay,
+  };
+}
+
+function mergeLimitedTaskLifecycle(
+  localTask: LimitedTimeTask,
+  remoteTask: LimitedTimeTask,
+  ctx: LimitedTaskMergeContext,
+): LimitedTimeTask {
+  const cmp = compareIsoTimestamps(remoteTask.updatedAt, localTask.updatedAt);
+  const primary = cmp > 0 ? remoteTask : localTask;
+  const secondary = cmp > 0 ? localTask : remoteTask;
+
+  // Preserve explicit post-archive restore on newer version without resurrecting pre-restore progress
+  if (cmp !== 0 && isPostArchiveLimitedRestore(primary, secondary)) {
+    return primary;
+  }
+
+  if (!primary.subtasks || primary.subtasks.length === 0) {
+    if (cmp > 0) {
+      return remoteTask;
+    }
+    if (
+      cmp === 0 &&
+      ((!localTask.completedAt && remoteTask.completedAt) ||
+        remoteTask.counterValue > localTask.counterValue)
+    ) {
+      return remoteTask;
+    }
+    return localTask;
+  }
+
+  const secondaryById = new Map((secondary.subtasks ?? []).map((sub) => [sub.id, sub]));
+  const mergedSubtasks = primary.subtasks.map((sub) =>
+    mergeLimitedSubtaskProgress(sub, secondaryById.get(sub.id)),
+  );
+  const allCompleted = mergedSubtasks.every((sub) => sub.completed);
+
+  let completedAt: string | undefined;
+  let completedGameDay: GameDay | undefined;
+  let archivedAt: string | undefined;
+  let archiveReason: LimitedTaskArchiveReason | undefined;
+
+  if (allCompleted) {
+    const stamp = deriveCompletedStamp(localTask, remoteTask, ctx);
+    completedAt = stamp.completedAt;
+    completedGameDay = stamp.completedGameDay;
+
+    if (primary.archivedAt) {
+      archivedAt = primary.archivedAt;
+      archiveReason = primary.archiveReason ?? 'completed';
+    } else if (
+      secondary.archivedAt &&
+      secondary.archiveReason === 'completed' &&
+      completedGameDay !== ctx.currentGameDay
+    ) {
+      archivedAt = secondary.archivedAt;
+      archiveReason = 'completed';
+    }
+  } else {
+    completedAt = undefined;
+    completedGameDay = undefined;
+
+    const deadlineMs = Date.parse(primary.deadlineAt);
+    const isExpired = Number.isFinite(deadlineMs) && deadlineMs <= Date.parse(ctx.nowIso);
+    if (primary.archivedAt && (primary.archiveReason === 'expired' || isExpired)) {
+      archivedAt = primary.archivedAt;
+      archiveReason = 'expired';
+    }
+  }
+
+  const {
+    completedAt: _oldCompletedAt,
+    completedGameDay: _oldCompletedGameDay,
+    archivedAt: _oldArchivedAt,
+    archiveReason: _oldArchiveReason,
+    ...restPrimary
+  } = primary;
+
+  return {
+    ...restPrimary,
+    subtasks: mergedSubtasks,
+    counterValue: 0,
+    ...(completedAt ? { completedAt } : {}),
+    ...(completedGameDay ? { completedGameDay } : {}),
+    ...(archivedAt ? { archivedAt } : {}),
+    ...(archiveReason ? { archiveReason } : {}),
+  };
+}
+
 function mergeTasks(
   profileId: string,
   localTasks: readonly ProfileTask[],
   remoteTasks: readonly ProfileTask[],
   taskTombstones?: Readonly<Record<string, string>>,
+  limitedCtx?: LimitedTaskMergeContext,
 ): ProfileTask[] {
   const byId = new Map<string, ProfileTask>();
   for (const task of localTasks) {
@@ -457,6 +643,10 @@ function mergeTasks(
     const localTask = byId.get(remoteTask.id);
     if (!localTask) {
       byId.set(remoteTask.id, remoteTask);
+      continue;
+    }
+    if (localTask.kind === 'limited' && remoteTask.kind === 'limited' && limitedCtx) {
+      byId.set(remoteTask.id, mergeLimitedTaskLifecycle(localTask, remoteTask, limitedCtx));
       continue;
     }
     const cmp = compareIsoTimestamps(remoteTask.updatedAt, localTask.updatedAt);
@@ -511,7 +701,15 @@ function pruneDailyStateForTasks(
   dailyState: DailyState,
   survivingTasks: readonly ProfileTask[],
 ): DailyState {
-  const validIds = new Set(survivingTasks.map((t) => t.id));
+  const validIds = new Set<string>();
+  for (const task of survivingTasks) {
+    validIds.add(task.id);
+    if (task.kind === 'recurring' && task.subtasks) {
+      for (const sub of task.subtasks) {
+        validIds.add(sub.id);
+      }
+    }
+  }
   const completedTaskIds: Record<string, boolean> = {};
   for (const [taskId, done] of Object.entries(dailyState.completedTaskIds)) {
     if (done && validIds.has(taskId)) {
@@ -683,12 +881,18 @@ function mergePreferences(
 function mergeProfile(
   local: Profile,
   remote: Profile,
-  nowIso: string,
+  limitedCtx: LimitedTaskMergeContext,
   tombstones?: SyncTombstones,
 ): Profile {
   const remoteIsNewer = compareIsoTimestamps(remote.updatedAt, local.updatedAt) > 0;
   const primary = remoteIsNewer ? remote : local;
-  const tasks = mergeTasks(local.id, local.tasks, remote.tasks, tombstones?.tasks);
+  const tasks = mergeTasks(
+    local.id,
+    local.tasks,
+    remote.tasks,
+    tombstones?.tasks,
+    limitedCtx,
+  );
   const goals = mergeGoals(local.id, local.goals, remote.goals, tombstones?.goals);
   const { watchedServers, watchedServersAddedAt } = mergeWatchedServersWithTombstones(
     local.id,
@@ -715,7 +919,7 @@ function mergeProfile(
     goals,
     dailyState: mergedDailyState,
     history: mergeHistory(local.history, remote.history),
-    updatedAt: maxIsoTimestamp(local.updatedAt, remote.updatedAt, nowIso) ?? nowIso,
+    updatedAt: maxIsoTimestamp(local.updatedAt, remote.updatedAt, limitedCtx.nowIso) ?? limitedCtx.nowIso,
   };
 }
 
@@ -851,6 +1055,12 @@ export function safeMergeAppStates(
   now: Date,
 ): AppState {
   const nowIso = now.toISOString();
+  const remoteRootNewer = compareIsoTimestamps(remote.updatedAt, local.updatedAt) > 0;
+  const settings = remoteRootNewer ? { ...remote.settings } : { ...local.settings };
+  const currentGameDay = getGameDaySnapshot(now, {
+    resetOffsetMinutes: settings.resetOffsetMinutes,
+  }).gameDay;
+  const limitedCtx: LimitedTaskMergeContext = { nowIso, currentGameDay };
   const mergedTombstones = mergeTombstones(local.tombstones, remote.tombstones);
 
   // Merge profiles by ID (preserving local ordering first, then remote-only sorted by id)
@@ -862,7 +1072,7 @@ export function safeMergeAppStates(
     const remoteProfile = remoteProfileMap.get(localProfile.id);
     if (remoteProfile) {
       candidateProfiles.push(
-        mergeProfile(localProfile, remoteProfile, nowIso, mergedTombstones),
+        mergeProfile(localProfile, remoteProfile, limitedCtx, mergedTombstones),
       );
     } else {
       candidateProfiles.push(
@@ -916,9 +1126,6 @@ export function safeMergeAppStates(
     remote.scopedServers,
     mergedTombstones?.serverCalibrations,
   );
-
-  const remoteRootNewer = compareIsoTimestamps(remote.updatedAt, local.updatedAt) > 0;
-  const settings = remoteRootNewer ? { ...remote.settings } : { ...local.settings };
 
   const activeProfileId = mergedProfiles.some((p) => p.id === local.activeProfileId)
     ? local.activeProfileId
