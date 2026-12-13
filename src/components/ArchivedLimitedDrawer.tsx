@@ -154,10 +154,16 @@ export function ArchivedLimitedDrawer({
                       >
                         {categoryDef.label}
                       </span>
-                      {task.completionMode.type === 'counter' && (
-                        <span className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
-                          {task.counterValue} / {task.completionMode.targetCount}
+                      {task.subtasks && task.subtasks.length > 0 ? (
+                        <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                          含 {task.subtasks.length} 项子任务
                         </span>
+                      ) : (
+                        task.completionMode.type === 'counter' && (
+                          <span className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                            {task.counterValue} / {task.completionMode.targetCount}
+                          </span>
+                        )
                       )}
                     </div>
 

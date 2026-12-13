@@ -756,7 +756,6 @@ export function DailyChecklist({
 
         {hasSubtasks &&
           subtasksExpanded &&
-          task.kind === 'recurring' &&
           task.subtasks && (
             <div
               data-subtask-list={task.id}
@@ -1320,9 +1319,9 @@ export function DailyChecklist({
           actionSheetTask.kind === 'recurring' &&
           !actionSheetTask.paused &&
           !isActiveInTodayList;
-        const sheetHasSubtasks =
-          actionSheetTask.kind === 'recurring' &&
-          Boolean(actionSheetTask.subtasks && actionSheetTask.subtasks.length > 0);
+        const sheetHasSubtasks = Boolean(
+          actionSheetTask.subtasks && actionSheetTask.subtasks.length > 0,
+        );
         const allowCounter =
           isActiveInTodayList &&
           !sheetHasSubtasks &&

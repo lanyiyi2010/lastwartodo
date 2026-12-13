@@ -57,6 +57,7 @@ import type {
   GoalDraft,
   GoalProgress,
   LimitedTaskArchiveReason,
+  LimitedTimeSubtask,
   LimitedTimeTask,
   LimitedTimeTaskDraft,
   Profile,
@@ -260,6 +261,35 @@ export function sanitizeCompletionMode(raw: unknown): TaskCompletionMode {
   return { type: 'counter', targetCount };
 }
 
+function sanitizeBaseSubtaskItem(
+  raw: unknown,
+  seenIds: Set<string>,
+): RecurringSubtask | null {
+  if (!isRecord(raw) || typeof raw.title !== 'string') {
+    return null;
+  }
+  const title = raw.title.trim();
+  if (!title) {
+    return null;
+  }
+  const rawId = typeof raw.id === 'string' ? raw.id.trim() : '';
+  let id = rawId && !seenIds.has(rawId) ? rawId : createSubtaskId();
+  while (seenIds.has(id)) {
+    id = createSubtaskId();
+  }
+  seenIds.add(id);
+
+  const notes =
+    typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined;
+
+  return {
+    id,
+    title,
+    ...(notes ? { notes } : {}),
+    completionMode: sanitizeCompletionMode(raw.completionMode),
+  };
+}
+
 function normalizeRecurringSubtasks(raw: unknown): RecurringSubtask[] | undefined {
   if (!Array.isArray(raw)) {
     return undefined;
@@ -267,30 +297,91 @@ function normalizeRecurringSubtasks(raw: unknown): RecurringSubtask[] | undefine
   const seenIds = new Set<string>();
   const result: RecurringSubtask[] = [];
   for (const item of raw) {
-    if (!isRecord(item) || typeof item.title !== 'string') {
-      continue;
+    const base = sanitizeBaseSubtaskItem(item, seenIds);
+    if (base) {
+      result.push(base);
     }
-    const title = item.title.trim();
-    if (!title) {
-      continue;
-    }
-    const rawId = typeof item.id === 'string' ? item.id.trim() : '';
-    let id = rawId && !seenIds.has(rawId) ? rawId : createSubtaskId();
-    while (seenIds.has(id)) {
-      id = createSubtaskId();
-    }
-    seenIds.add(id);
+  }
+  return result.length > 0 ? result : undefined;
+}
 
-    const notes =
-      typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim() : undefined;
+function clampLimitedSubtaskProgress(
+  completionMode: TaskCompletionMode,
+  rawCompleted: unknown,
+  rawCounterValue: unknown,
+): { completed: boolean; counterValue: number } {
+  if (completionMode.type === 'counter') {
+    const parsed =
+      typeof rawCounterValue === 'number' &&
+      Number.isFinite(rawCounterValue) &&
+      rawCounterValue > 0
+        ? Math.floor(rawCounterValue)
+        : 0;
+    const counterValue = Math.min(parsed, completionMode.targetCount);
+    return {
+      completed: counterValue >= completionMode.targetCount,
+      counterValue,
+    };
+  }
+  return {
+    completed: Boolean(rawCompleted),
+    counterValue: 0,
+  };
+}
+
+function normalizeLimitedTimeSubtasks(
+  raw: unknown,
+  existingSubtasks?: readonly LimitedTimeSubtask[],
+): LimitedTimeSubtask[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const existingById = new Map((existingSubtasks ?? []).map((sub) => [sub.id, sub]));
+  const seenIds = new Set<string>();
+  const result: LimitedTimeSubtask[] = [];
+
+  for (const item of raw) {
+    const base = sanitizeBaseSubtaskItem(item, seenIds);
+    if (!base) {
+      continue;
+    }
+
+    const record = item as Record<string, unknown>;
+    const existing = existingById.get(base.id);
+    const seed = isRecord(record.seedProgress) ? record.seedProgress : undefined;
+
+    let progress: { completed: boolean; counterValue: number };
+    if (existing) {
+      if (existing.completionMode.type === base.completionMode.type) {
+        progress = clampLimitedSubtaskProgress(
+          base.completionMode,
+          existing.completed,
+          existing.counterValue,
+        );
+      } else {
+        progress = { completed: false, counterValue: 0 };
+      }
+    } else if (seed) {
+      progress = clampLimitedSubtaskProgress(
+        base.completionMode,
+        seed.completed,
+        seed.counterValue,
+      );
+    } else {
+      progress = clampLimitedSubtaskProgress(
+        base.completionMode,
+        record.completed,
+        record.counterValue,
+      );
+    }
 
     result.push({
-      id,
-      title,
-      ...(notes ? { notes } : {}),
-      completionMode: sanitizeCompletionMode(item.completionMode),
+      ...base,
+      completed: progress.completed,
+      counterValue: progress.counterValue,
     });
   }
+
   return result.length > 0 ? result : undefined;
 }
 
@@ -723,6 +814,7 @@ function sanitizeTask(
       return null;
     }
     const completionMode = sanitizeCompletionMode(raw.completionMode);
+    const limitedSubtasks = normalizeLimitedTimeSubtasks(raw.subtasks);
     const rawCounter =
       typeof raw.counterValue === 'number' &&
       Number.isFinite(raw.counterValue) &&
@@ -730,18 +822,30 @@ function sanitizeTask(
         ? Math.floor(raw.counterValue)
         : 0;
     const counterValue =
-      completionMode.type === 'counter'
+      !limitedSubtasks && completionMode.type === 'counter'
         ? Math.min(rawCounter, completionMode.targetCount)
         : 0;
-    const completedAt = isValidIsoTimestamp(raw.completedAt)
+    let completedAt = isValidIsoTimestamp(raw.completedAt)
       ? new Date(Date.parse(raw.completedAt)).toISOString()
       : undefined;
-    const completedGameDay = isValidGameDay(raw.completedGameDay)
+    let completedGameDay = isValidGameDay(raw.completedGameDay)
       ? raw.completedGameDay
       : undefined;
     const archivedAt = isValidIsoTimestamp(raw.archivedAt)
       ? new Date(Date.parse(raw.archivedAt)).toISOString()
       : undefined;
+
+    if (limitedSubtasks) {
+      const allCompleted = limitedSubtasks.every((sub) => sub.completed);
+      if (allCompleted) {
+        completedAt = completedAt ?? fallbackIso;
+        completedGameDay = completedGameDay ?? fallbackGameDay;
+      } else {
+        completedAt = undefined;
+        completedGameDay = undefined;
+      }
+    }
+
     const archiveReason = archivedAt
       ? sanitizeArchiveReason(raw.archiveReason) ??
         (completedAt ? 'completed' : 'expired')
@@ -755,6 +859,7 @@ function sanitizeTask(
       category: sanitizeTaskCategory(raw.category),
       icon: sanitizeTaskIcon(raw.icon),
       completionMode,
+      ...(limitedSubtasks ? { subtasks: limitedSubtasks } : {}),
       deadlineAt: new Date(Date.parse(raw.deadlineAt)).toISOString(),
       counterValue,
       ...(completedAt ? { completedAt } : {}),
@@ -1246,31 +1351,44 @@ export function getActiveProfile(state: AppState): Profile {
 }
 
 export function getSubtaskCounterValue(
-  subtask: Pick<RecurringSubtask, 'id' | 'completionMode'>,
+  subtask: Pick<RecurringSubtask, 'id' | 'completionMode'> & {
+    counterValue?: number;
+  },
   dailyState: DailyState,
 ): number {
   if (subtask.completionMode.type !== 'counter') {
     return 0;
   }
-  const value = dailyState.taskCounts[subtask.id] ?? 0;
+  const value =
+    typeof subtask.counterValue === 'number'
+      ? subtask.counterValue
+      : (dailyState.taskCounts[subtask.id] ?? 0);
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
 export function isSubtaskCompleted(
-  subtask: Pick<RecurringSubtask, 'id' | 'completionMode'>,
+  subtask: Pick<RecurringSubtask, 'id' | 'completionMode'> & {
+    completed?: boolean;
+    counterValue?: number;
+  },
   dailyState: DailyState,
 ): boolean {
   if (subtask.completionMode.type === 'counter') {
     return getSubtaskCounterValue(subtask, dailyState) >= subtask.completionMode.targetCount;
   }
+  if (typeof subtask.completed === 'boolean') {
+    return subtask.completed;
+  }
   return dailyState.completedTaskIds[subtask.id] === true;
 }
 
 export function getTaskSubtaskProgress(
-  task: Pick<ProfileTask, 'kind'> & { subtasks?: readonly RecurringSubtask[] },
+  task: Pick<ProfileTask, 'kind'> & {
+    subtasks?: readonly (RecurringSubtask | LimitedTimeSubtask)[];
+  },
   dailyState: DailyState,
 ): { completed: number; total: number } | null {
-  if (task.kind !== 'recurring' || !task.subtasks || task.subtasks.length === 0) {
+  if (!task.subtasks || task.subtasks.length === 0) {
     return null;
   }
   let completed = 0;
@@ -1303,10 +1421,13 @@ export function isTaskCompleted(
   task: Pick<ProfileTask, 'id' | 'kind' | 'completionMode'> & {
     counterValue?: number;
     completedAt?: string;
-    subtasks?: readonly RecurringSubtask[];
+    subtasks?: readonly (RecurringSubtask | LimitedTimeSubtask)[];
   },
   dailyState: DailyState,
 ): boolean {
+  if (task.subtasks && task.subtasks.length > 0) {
+    return task.subtasks.every((sub) => isSubtaskCompleted(sub, dailyState));
+  }
   if (task.kind === 'limited') {
     if (task.completedAt) {
       return true;
@@ -1315,9 +1436,6 @@ export function isTaskCompleted(
       return getTaskCounterValue(task, dailyState) >= task.completionMode.targetCount;
     }
     return false;
-  }
-  if (task.subtasks && task.subtasks.length > 0) {
-    return task.subtasks.every((sub) => isSubtaskCompleted(sub, dailyState));
   }
   if (task.completionMode.type === 'counter') {
     return getTaskCounterValue(task, dailyState) >= task.completionMode.targetCount;
@@ -1792,6 +1910,9 @@ export function addLimitedTimeTask(
   let capturedTask: LimitedTimeTask | null = null;
 
   const nextState = updateActiveProfile(state, now, (profile) => {
+    const subtasks = normalizeLimitedTimeSubtasks(draft.subtasks);
+    const allSubtasksCompleted = subtasks ? subtasks.every((sub) => sub.completed) : false;
+
     const newTask: LimitedTimeTask = {
       id: createId('task'),
       kind: 'limited',
@@ -1804,10 +1925,20 @@ export function addLimitedTimeTask(
       completionMode: draft.completionMode
         ? sanitizeCompletionMode(draft.completionMode)
         : { type: 'checkbox' },
+      ...(subtasks ? { subtasks } : {}),
       deadlineAt: normalizedDeadline,
       counterValue: 0,
+      ...(allSubtasksCompleted
+        ? {
+            completedAt: nowIso,
+            completedGameDay: profile.dailyState.gameDay,
+          }
+        : {}),
       ...(isExpired
-        ? { archivedAt: nowIso, archiveReason: 'expired' as const }
+        ? {
+            archivedAt: nowIso,
+            archiveReason: (allSubtasksCompleted ? 'completed' : 'expired') as LimitedTaskArchiveReason,
+          }
         : {}),
       order: profile.tasks.length,
       createdAt: nowIso,
@@ -1867,13 +1998,23 @@ export function updateLimitedTimeTask(
       return profile;
     }
 
+    const nextSubtasks =
+      'subtasks' in draft
+        ? normalizeLimitedTimeSubtasks(draft.subtasks, existing.subtasks)
+        : existing.subtasks;
+
     const nextCompletionMode =
       draft.completionMode !== undefined
         ? sanitizeCompletionMode(draft.completionMode)
         : existing.completionMode;
 
     let nextCounterValue = existing.counterValue;
-    if (existing.completionMode.type !== nextCompletionMode.type) {
+    if (nextSubtasks && nextSubtasks.length > 0) {
+      nextCounterValue = 0;
+    } else if (existing.subtasks && existing.subtasks.length > 0) {
+      // Reverting from subtask bundle back to flat limited task starts counter at 0
+      nextCounterValue = 0;
+    } else if (existing.completionMode.type !== nextCompletionMode.type) {
       nextCounterValue = 0;
     } else if (nextCompletionMode.type === 'counter') {
       nextCounterValue = Math.min(nextCounterValue, nextCompletionMode.targetCount);
@@ -1884,23 +2025,49 @@ export function updateLimitedTimeTask(
     let completedAt = existing.completedAt;
     let completedGameDay = existing.completedGameDay;
 
-    // If edited task reached counter target after lowering targetCount, auto-archive as completed
-    if (
-      !archivedAt &&
-      nextCompletionMode.type === 'counter' &&
-      nextCounterValue >= nextCompletionMode.targetCount
-    ) {
-      completedAt = nowIso;
-      completedGameDay = profile.dailyState.gameDay;
-      archivedAt = nowIso;
-      archiveReason = 'completed';
-    } else if (!archivedAt && isExpired) {
-      archivedAt = nowIso;
-      archiveReason = 'expired';
+    if (nextSubtasks && nextSubtasks.length > 0) {
+      const allCompleted = nextSubtasks.every((sub) => sub.completed);
+      if (!archivedAt) {
+        if (allCompleted) {
+          completedAt = existing.completedAt ?? nowIso;
+          completedGameDay = existing.completedGameDay ?? profile.dailyState.gameDay;
+          if (isExpired) {
+            archivedAt = nowIso;
+            archiveReason = 'completed';
+          }
+        } else {
+          completedAt = undefined;
+          completedGameDay = undefined;
+          if (isExpired) {
+            archivedAt = nowIso;
+            archiveReason = 'expired';
+          }
+        }
+      }
+    } else {
+      if (existing.subtasks && existing.subtasks.length > 0) {
+        completedAt = undefined;
+        completedGameDay = undefined;
+      }
+      // If edited task reached counter target after lowering targetCount, auto-archive as completed
+      if (
+        !archivedAt &&
+        nextCompletionMode.type === 'counter' &&
+        nextCounterValue >= nextCompletionMode.targetCount
+      ) {
+        completedAt = nowIso;
+        completedGameDay = profile.dailyState.gameDay;
+        archivedAt = nowIso;
+        archiveReason = 'completed';
+      } else if (!archivedAt && isExpired) {
+        archivedAt = nowIso;
+        archiveReason = 'expired';
+      }
     }
 
+    const { subtasks: _prevSubtasks, ...restExisting } = existing;
     const updatedTask: LimitedTimeTask = {
-      ...existing,
+      ...restExisting,
       title,
       notes:
         'notes' in draft
@@ -1915,6 +2082,7 @@ export function updateLimitedTimeTask(
       icon:
         draft.icon !== undefined ? sanitizeTaskIcon(draft.icon) : existing.icon,
       completionMode: nextCompletionMode,
+      ...(nextSubtasks ? { subtasks: nextSubtasks } : {}),
       deadlineAt: normalizedDeadline,
       counterValue: nextCounterValue,
       completedAt,
@@ -2007,6 +2175,15 @@ export function restoreLimitedTimeTask(
 
     const restored: LimitedTimeTask = {
       ...target,
+      ...(target.subtasks && target.subtasks.length > 0
+        ? {
+            subtasks: target.subtasks.map((sub) => ({
+              ...sub,
+              completed: false,
+              counterValue: 0,
+            })),
+          }
+        : {}),
       counterValue: 0,
       completedAt: undefined,
       completedGameDay: undefined,
@@ -2168,6 +2345,63 @@ export function toggleTaskCompletion(
     }
 
     if (task.kind === 'limited') {
+      if (task.subtasks && task.subtasks.length > 0) {
+        const allCompleted = task.subtasks.every((sub) =>
+          isSubtaskCompleted(sub, profile.dailyState),
+        );
+        if (allCompleted) {
+          if (Date.parse(task.deadlineAt) <= now.getTime()) {
+            return profile;
+          }
+          const restored: LimitedTimeTask = {
+            ...task,
+            subtasks: task.subtasks.map((sub) => ({
+              ...sub,
+              completed: false,
+              counterValue: 0,
+            })),
+            counterValue: 0,
+            completedAt: undefined,
+            completedGameDay: undefined,
+            archivedAt: undefined,
+            archiveReason: undefined,
+            updatedAt: nowIso,
+          };
+          return {
+            ...profile,
+            tasks: profile.tasks.map((item) => (item.id === taskId ? restored : item)),
+            updatedAt: nowIso,
+          };
+        }
+
+        const completedTask: LimitedTimeTask = {
+          ...task,
+          subtasks: task.subtasks.map((sub) =>
+            sub.completionMode.type === 'counter'
+              ? {
+                  ...sub,
+                  counterValue: sub.completionMode.targetCount,
+                  completed: true,
+                }
+              : {
+                  ...sub,
+                  counterValue: 0,
+                  completed: true,
+                },
+          ),
+          completedAt: nowIso,
+          completedGameDay: profile.dailyState.gameDay,
+          archivedAt: undefined,
+          archiveReason: undefined,
+          updatedAt: nowIso,
+        };
+        return {
+          ...profile,
+          tasks: profile.tasks.map((item) => (item.id === taskId ? completedTask : item)),
+          updatedAt: nowIso,
+        };
+      }
+
       const targetCount =
         task.completionMode.type === 'counter' ? task.completionMode.targetCount : 0;
       const alreadyCompleted = Boolean(task.completedAt);
@@ -2290,7 +2524,7 @@ export function adjustCounterTask(
 
   return updateActiveProfile(state, now, (profile) => {
     const task = profile.tasks.find((item) => item.id === taskId);
-    if (!task || task.completionMode.type !== 'counter') {
+    if (!task || (task.subtasks && task.subtasks.length > 0) || task.completionMode.type !== 'counter') {
       return profile;
     }
 
@@ -2345,6 +2579,52 @@ export function completeAllCounterTask(
   return toggleTaskCompletion(state, taskId, now);
 }
 
+function updateLimitedSubtasks(
+  profile: Profile,
+  task: LimitedTimeTask,
+  subtaskId: string,
+  updater: (sub: LimitedTimeSubtask) => LimitedTimeSubtask | null,
+  nowIso: string,
+): Profile {
+  if (task.archivedAt || !task.subtasks || task.subtasks.length === 0) {
+    return profile;
+  }
+  let changed = false;
+  const nextSubtasks = task.subtasks.map((sub) => {
+    if (sub.id !== subtaskId) {
+      return sub;
+    }
+    const nextSub = updater(sub);
+    if (!nextSub) {
+      return sub;
+    }
+    changed = true;
+    return nextSub;
+  });
+  if (!changed) {
+    return profile;
+  }
+
+  const allCompleted = nextSubtasks.every((sub) => sub.completed);
+  const updatedTask: LimitedTimeTask = {
+    ...task,
+    subtasks: nextSubtasks,
+    completedAt: allCompleted ? (task.completedAt ?? nowIso) : undefined,
+    completedGameDay: allCompleted
+      ? (task.completedGameDay ?? profile.dailyState.gameDay)
+      : undefined,
+    archivedAt: undefined,
+    archiveReason: undefined,
+    updatedAt: nowIso,
+  };
+
+  return {
+    ...profile,
+    tasks: profile.tasks.map((item) => (item.id === task.id ? updatedTask : item)),
+    updatedAt: nowIso,
+  };
+}
+
 export function toggleSubtaskCompletion(
   state: AppState,
   taskId: string,
@@ -2355,9 +2635,34 @@ export function toggleSubtaskCompletion(
 
   return updateActiveProfile(state, now, (profile) => {
     const task = profile.tasks.find((item) => item.id === taskId);
-    if (!task || task.kind !== 'recurring' || !task.subtasks || task.subtasks.length === 0) {
+    if (!task || !task.subtasks || task.subtasks.length === 0) {
       return profile;
     }
+
+    if (task.kind === 'limited') {
+      return updateLimitedSubtasks(
+        profile,
+        task,
+        subtaskId,
+        (sub) => {
+          if (sub.completionMode.type === 'counter') {
+            const done = sub.counterValue >= sub.completionMode.targetCount;
+            return {
+              ...sub,
+              counterValue: done ? 0 : sub.completionMode.targetCount,
+              completed: !done,
+            };
+          }
+          return {
+            ...sub,
+            completed: !sub.completed,
+            counterValue: 0,
+          };
+        },
+        nowIso,
+      );
+    }
+
     const subtask = task.subtasks.find((item) => item.id === subtaskId);
     if (!subtask) {
       return profile;
@@ -2408,9 +2713,36 @@ export function adjustSubtaskCounter(
 
   return updateActiveProfile(state, now, (profile) => {
     const task = profile.tasks.find((item) => item.id === taskId);
-    if (!task || task.kind !== 'recurring' || !task.subtasks || task.subtasks.length === 0) {
+    if (!task || !task.subtasks || task.subtasks.length === 0) {
       return profile;
     }
+
+    if (task.kind === 'limited') {
+      return updateLimitedSubtasks(
+        profile,
+        task,
+        subtaskId,
+        (sub) => {
+          if (sub.completionMode.type !== 'counter') {
+            return null;
+          }
+          const current = sub.counterValue;
+          const target = sub.completionMode.targetCount;
+          const upperBound = Math.max(current, target);
+          const nextValue = Math.max(
+            0,
+            Math.min(upperBound, current + Math.trunc(delta)),
+          );
+          return {
+            ...sub,
+            counterValue: nextValue,
+            completed: nextValue >= target,
+          };
+        },
+        nowIso,
+      );
+    }
+
     const subtask = task.subtasks.find((item) => item.id === subtaskId);
     if (!subtask || subtask.completionMode.type !== 'counter') {
       return profile;

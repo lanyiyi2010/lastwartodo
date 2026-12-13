@@ -160,12 +160,22 @@ export interface RecurringTask {
 
 export type LimitedTaskArchiveReason = 'completed' | 'expired';
 
+export interface LimitedTimeSubtask {
+  id: string;
+  title: string;
+  notes?: string;
+  completionMode: TaskCompletionMode;
+  completed: boolean;
+  counterValue: number;
+}
+
 export interface LimitedTimeTaskDraft {
   title: string;
   notes?: string;
   category?: TaskCategoryId;
   icon?: TaskIcon;
   completionMode?: TaskCompletionMode;
+  subtasks?: SubtaskDraft[];
   /** Explicit expiration instant in UTC ISO format */
   deadlineAt: string;
   /** Whether creating this task also captures/upserts it into the shared Task Pool (defaults to true) */
@@ -180,6 +190,7 @@ export interface LimitedTimeTask {
   category: TaskCategoryId;
   icon: TaskIcon;
   completionMode: TaskCompletionMode;
+  subtasks?: LimitedTimeSubtask[];
   /** Explicit expiration instant in UTC ISO format */
   deadlineAt: string;
   /** Counter progress persisted across Game Days for Counter Task mode */

@@ -2,9 +2,18 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
-import { STORAGE_KEY, addRecurringTask, createInitialState } from './domain/store';
+import {
+  STORAGE_KEY,
+  addLimitedTimeTask,
+  addRecurringTask,
+  createInitialState,
+} from './domain/store';
 import { createTestEnvironment } from './test/environment';
-import { openCreateRecurringModal, openTopModal } from './test/uiHelpers';
+import {
+  openCreateLimitedModal,
+  openCreateRecurringModal,
+  openTopModal,
+} from './test/uiHelpers';
 
 describe('Recurring Task Subtasks — End-to-End Integration', () => {
   it('creates, validates, reorders, deletes subtasks in RecurringTaskModal, persists across reload, and reverts cleanly to flat when all subtasks are removed', async () => {
@@ -341,5 +350,287 @@ describe('Recurring Task Subtasks — End-to-End Integration', () => {
     const historyDialog = await openTopModal(user, '近7天完成率');
     expect(within(historyDialog).getByText('06-15')).toBeInTheDocument();
     expect(within(historyDialog).getByText('50%')).toBeInTheDocument();
+  });
+});
+
+describe('Limited-Time Event Task Subtasks — End-to-End Integration', () => {
+  it('creates, validates, reorders, deletes subtasks in LimitedTimeTaskModal, persists across reload, and reverts cleanly to flat when all subtasks are removed', async () => {
+    const user = userEvent.setup();
+    const env = createTestEnvironment({
+      initialNow: '2026-06-15T05:00:00.000Z',
+    });
+
+    const { unmount } = render(<App env={env} />);
+
+    const createDialog = await openCreateLimitedModal(user);
+    await user.type(within(createDialog).getByLabelText(/限时任务标题/), '周年庆典');
+
+    // Standalone parent completion mode is visible before adding subtasks
+    expect(
+      within(createDialog).getByRole('button', { name: '勾选模式' }),
+    ).toBeInTheDocument();
+
+    // Add subtasks -> parent standalone completion mode is hidden
+    await user.click(within(createDialog).getByRole('button', { name: /添加子任务/ }));
+    expect(
+      within(createDialog).queryByRole('button', { name: '勾选模式' }),
+    ).not.toBeInTheDocument();
+    expect(within(createDialog).getByText(/由全部子任务自动推导/)).toBeInTheDocument();
+
+    await user.type(within(createDialog).getByLabelText('子任务 1 标题'), '累计消耗体力');
+    await user.type(within(createDialog).getByLabelText('子任务 1 备注'), '优先活动副本');
+    await user.click(
+      within(createDialog).getByRole('button', { name: '子任务 1 计次模式' }),
+    );
+    const sub1Target = within(createDialog).getByLabelText('子任务 1 目标次数');
+    await user.clear(sub1Target);
+    await user.type(sub1Target, '1000');
+
+    await user.click(within(createDialog).getByRole('button', { name: /添加子任务/ }));
+    await user.type(within(createDialog).getByLabelText('子任务 2 标题'), '分享庆典海报');
+
+    // Rejects invalid counter target (> 999)
+    await user.click(within(createDialog).getByRole('button', { name: '创建限时任务' }));
+    expect(within(createDialog).getByRole('alert')).toHaveTextContent(/1 ~ 999/);
+    await user.clear(sub1Target);
+    await user.type(sub1Target, '5');
+
+    // Rejects empty subtask title
+    const sub2Title = within(createDialog).getByLabelText('子任务 2 标题');
+    await user.clear(sub2Title);
+    await user.click(within(createDialog).getByRole('button', { name: '创建限时任务' }));
+    expect(within(createDialog).getByRole('alert')).toHaveTextContent(/子任务/);
+    await user.type(sub2Title, '分享庆典海报');
+
+    // Reorder subtask 2 up -> becomes subtask 1
+    await user.click(within(createDialog).getByRole('button', { name: '上移子任务 2' }));
+    expect(within(createDialog).getByLabelText('子任务 1 标题')).toHaveValue('分享庆典海报');
+    expect(within(createDialog).getByLabelText('子任务 2 标题')).toHaveValue('累计消耗体力');
+
+    // Add a 3rd subtask and delete it
+    await user.click(within(createDialog).getByRole('button', { name: /添加子任务/ }));
+    await user.type(within(createDialog).getByLabelText('子任务 3 标题'), '临时子项');
+    await user.click(within(createDialog).getByRole('button', { name: '删除子任务 3' }));
+    expect(within(createDialog).queryByLabelText('子任务 3 标题')).not.toBeInTheDocument();
+
+    await user.click(within(createDialog).getByRole('button', { name: '创建限时任务' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Reload from env.storage and reopen Edit modal to verify persistence
+    unmount();
+    render(<App env={env} />);
+
+    await user.click(screen.getByRole('button', { name: '编辑 周年庆典' }));
+    const editDialog = screen.getByRole('dialog', { name: /编辑限时活动任务/ });
+    expect(within(editDialog).getByLabelText('子任务 1 标题')).toHaveValue('分享庆典海报');
+    expect(within(editDialog).getByLabelText('子任务 2 标题')).toHaveValue('累计消耗体力');
+    expect(within(editDialog).getByLabelText('子任务 2 备注')).toHaveValue('优先活动副本');
+    expect(within(editDialog).getByLabelText('子任务 2 目标次数')).toHaveValue(5);
+
+    // Clear all subtasks -> standalone completion mode returns and reverts cleanly to flat
+    await user.click(within(editDialog).getByRole('button', { name: '删除子任务 1' }));
+    await user.click(within(editDialog).getByRole('button', { name: '删除子任务 1' }));
+
+    await user.click(within(editDialog).getByRole('button', { name: '计次模式' }));
+    const parentTarget = within(editDialog).getByLabelText('目标次数');
+    await user.clear(parentTarget);
+    await user.type(parentTarget, '4');
+    await user.click(within(editDialog).getByRole('button', { name: '保存修改' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('0 / 4')).toBeInTheDocument();
+  });
+
+  it('supports limited subtask inline controls, progress preservation on edit, cross-day persistence, auto-archive, ArchivedLimitedDrawer indicator, restore reset, and expanded progress/history', async () => {
+    const user = userEvent.setup();
+    const day1 = new Date('2026-06-15T05:00:00.000Z'); // Game Day 2026-06-15
+    let state = createInitialState(day1);
+    state = addLimitedTimeTask(
+      state,
+      {
+        title: '周年庆典',
+        category: 'event',
+        deadlineAt: '2026-06-20T02:00:00.000Z',
+        subtasks: [
+          {
+            title: '累计消耗体力',
+            notes: '优先活动副本',
+            completionMode: { type: 'counter', targetCount: 5 },
+          },
+          {
+            title: '分享庆典海报',
+            completionMode: { type: 'checkbox' },
+          },
+        ],
+      },
+      day1,
+    );
+    state = addLimitedTimeTask(
+      state,
+      {
+        title: '短期限时冲刺',
+        category: 'event',
+        deadlineAt: '2026-06-16T01:00:00.000Z', // expires before Day 2 (2026-06-16T02:05Z)
+        subtasks: [
+          { title: '挑战首领', completionMode: { type: 'checkbox' } },
+          { title: '开启宝箱', completionMode: { type: 'counter', targetCount: 2 } },
+        ],
+      },
+      day1,
+    );
+
+    const env = createTestEnvironment({
+      initialNow: day1,
+      initialStorage: { [STORAGE_KEY]: JSON.stringify(state) },
+    });
+
+    render(<App env={env} />);
+
+    // Progress bar counts expanded limited subtasks (2 + 2 = 4), while headers/pills count top-level cards (2)
+    const progressSection = screen.getByLabelText('今日进度总览');
+    expect(within(progressSection).getByText('0 / 4')).toBeInTheDocument();
+
+    const pendingSection = screen.getByLabelText('待完成任务');
+    expect(within(pendingSection).getByText('2')).toBeInTheDocument();
+    const filterGroup = screen.getByRole('group', { name: '任务分类筛选' });
+    expect(
+      within(filterGroup).getByRole('button', { name: /全部\s*2/ }),
+    ).toBeInTheDocument();
+
+    // Pending limited parent card defaults expanded with 0/2 badge and inline controls
+    const eventCard = within(pendingSection).getByText('周年庆典').closest('li')!;
+    expect(within(eventCard).getByText('0/2')).toBeInTheDocument();
+    expect(within(eventCard).getByText('累计消耗体力')).toBeInTheDocument();
+    expect(within(eventCard).getByText('优先活动副本')).toBeInTheDocument();
+    expect(within(eventCard).getByText('0 / 5')).toBeInTheDocument();
+    expect(within(eventCard).getByText('分享庆典海报')).toBeInTheDocument();
+
+    // Mobile ... action sheet omits parent counter stepper
+    await user.click(screen.getByRole('button', { name: '更多操作 周年庆典' }));
+    const sheet = screen.getByRole('dialog', { name: '周年庆典 任务操作' });
+    expect(
+      within(sheet).queryByRole('button', { name: /增加 周年庆典 计数/ }),
+    ).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: '关闭任务操作面板' }));
+
+    // Step counter subtask +2/-1 -> 1 / 5 and check checkbox subtask -> 1/2 badge, 1 / 4 progress
+    await user.click(
+      within(eventCard).getByRole('button', { name: '增加 累计消耗体力 计数' }),
+    );
+    await user.click(
+      within(eventCard).getByRole('button', { name: '增加 累计消耗体力 计数' }),
+    );
+    await user.click(
+      within(eventCard).getByRole('button', { name: '减少 累计消耗体力 计数' }),
+    );
+    await user.click(
+      within(eventCard).getByRole('checkbox', { name: '分享庆典海报' }),
+    );
+    expect(within(eventCard).getByText('1 / 5')).toBeInTheDocument();
+    expect(within(eventCard).getByText('1/2')).toBeInTheDocument();
+    expect(within(progressSection).getByText('1 / 4')).toBeInTheDocument();
+
+    // Editing limited-time task preserves existing subtask progress by ID!
+    await user.click(within(eventCard).getByRole('button', { name: '编辑 周年庆典' }));
+    const editDialog = screen.getByRole('dialog', { name: /编辑限时活动任务/ });
+    await user.click(within(editDialog).getByRole('button', { name: /添加子任务/ }));
+    await user.type(within(editDialog).getByLabelText('子任务 3 标题'), '每日签到');
+    await user.click(within(editDialog).getByRole('button', { name: '保存修改' }));
+
+    const eventCardAfterEdit = within(pendingSection)
+      .getByText('周年庆典')
+      .closest('li')!;
+    expect(within(eventCardAfterEdit).getByText('1 / 5')).toBeInTheDocument();
+    expect(within(eventCardAfterEdit).getByRole('checkbox', { name: '分享庆典海报' })).toBeChecked();
+    expect(within(eventCardAfterEdit).getByText('1/3')).toBeInTheDocument();
+    expect(within(progressSection).getByText('1 / 5')).toBeInTheDocument();
+
+    // Advance across UTC-2 Game Day rollover to Day 2 (2026-06-16T02:05:00Z):
+    // - 周年庆典 subtask progress persists (1 / 5 and checked!)
+    // - 短期限时冲刺 expired incomplete -> auto-archived with reason 'expired'
+    act(() => {
+      env.clock.setNow('2026-06-16T02:05:00.000Z');
+    });
+
+    const eventCardDay2 = within(screen.getByLabelText('待完成任务'))
+      .getByText('周年庆典')
+      .closest('li')!;
+    expect(within(eventCardDay2).getByText('1 / 5')).toBeInTheDocument();
+    expect(within(eventCardDay2).getByRole('checkbox', { name: '分享庆典海报' })).toBeChecked();
+    expect(within(eventCardDay2).getByText('1/3')).toBeInTheDocument();
+    expect(within(progressSection).getByText('1 / 3')).toBeInTheDocument();
+
+    // Archived drawer shows 短期限时冲刺 as 已过期 with 含 2 项子任务 and disabled 恢复
+    const archivedSection = screen.getByLabelText('已结束与已归档限时任务');
+    await user.click(within(archivedSection).getByRole('button', { name: /已结束 \/ 已归档限时活动任务/ }));
+    const expiredArchivedRow = within(archivedSection)
+      .getByText('短期限时冲刺')
+      .closest('li')!;
+    expect(within(expiredArchivedRow).getByText('已过期')).toBeInTheDocument();
+    expect(within(expiredArchivedRow).getByText('含 2 项子任务')).toBeInTheDocument();
+    expect(
+      within(expiredArchivedRow).getByRole('button', { name: '恢复 短期限时冲刺' }),
+    ).toBeDisabled();
+
+    // Complete remaining subtasks on Day 2 via parent checkbox -> moves to Completed collapsed (3/3)
+    await user.click(within(eventCardDay2).getByRole('checkbox', { name: '周年庆典' }));
+    const completedSection = screen.getByLabelText('已完成任务');
+    const completedEventCard = within(completedSection)
+      .getByText('周年庆典')
+      .closest('li')!;
+    expect(within(completedEventCard).getByText('3/3')).toBeInTheDocument();
+    expect(within(completedEventCard).queryByText('累计消耗体力')).not.toBeInTheDocument();
+    expect(within(progressSection).getByText('3 / 3')).toBeInTheDocument();
+
+    // Expand completed card and decrement counter -> clears parent completion & returns to Pending
+    await user.click(
+      within(completedEventCard).getByRole('button', { name: '展开 周年庆典 子任务' }),
+    );
+    await user.click(
+      within(completedEventCard).getByRole('button', { name: '减少 累计消耗体力 计数' }),
+    );
+    const returnedCard = within(screen.getByLabelText('待完成任务'))
+      .getByText('周年庆典')
+      .closest('li')!;
+    expect(within(returnedCard).getByText('4 / 5')).toBeInTheDocument();
+    expect(within(returnedCard).getByText('2/3')).toBeInTheDocument();
+
+    // Complete again via parent checkbox before Day 3 rollover
+    await user.click(within(returnedCard).getByRole('checkbox', { name: '周年庆典' }));
+    expect(within(progressSection).getByText('3 / 3')).toBeInTheDocument();
+
+    // Advance to Day 3 (2026-06-17T02:05:00Z):
+    // - 周年庆典 auto-archives with reason 'completed' and 含 3 项子任务
+    // - Day 3 progress drops to 0 / 0
+    // - 7-day history reflects Day 2's 100% completion
+    act(() => {
+      env.clock.setNow('2026-06-17T02:05:00.000Z');
+    });
+
+    expect(within(progressSection).getByText('0 / 0')).toBeInTheDocument();
+    const archivedDay3 = screen.getByLabelText('已结束与已归档限时任务');
+    const completedArchivedRow = within(archivedDay3)
+      .getByText('周年庆典')
+      .closest('li')!;
+    expect(within(completedArchivedRow).getByText('已完成')).toBeInTheDocument();
+    expect(within(completedArchivedRow).getByText('含 3 项子任务')).toBeInTheDocument();
+
+    // Restore unexpired archived 周年庆典 -> returns expanded to Pending with all subtasks reset to 0 / unchecked
+    await user.click(
+      within(completedArchivedRow).getByRole('button', { name: '恢复 周年庆典' }),
+    );
+    const restoredCard = within(screen.getByLabelText('待完成任务'))
+      .getByText('周年庆典')
+      .closest('li')!;
+    expect(within(restoredCard).getByText('0/3')).toBeInTheDocument();
+    expect(within(restoredCard).getByText('0 / 5')).toBeInTheDocument();
+    expect(within(restoredCard).getByRole('checkbox', { name: '分享庆典海报' })).not.toBeChecked();
+    expect(within(restoredCard).getByRole('checkbox', { name: '每日签到' })).not.toBeChecked();
+    expect(within(progressSection).getByText('0 / 3')).toBeInTheDocument();
+
+    // 7-day history modal shows Day 2 (06-16) 100%
+    const historyDialog = await openTopModal(user, '近7天完成率');
+    expect(within(historyDialog).getByText('06-16')).toBeInTheDocument();
+    expect(within(historyDialog).getByText('100%')).toBeInTheDocument();
   });
 });
