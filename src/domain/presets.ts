@@ -5,6 +5,7 @@ import type {
   TaskCategoryId,
   TaskCompletionMode,
   TaskIcon,
+  TemplateSubtaskDefinition,
   TemplateTaskDefinition,
 } from './types';
 
@@ -24,6 +25,7 @@ export interface PresetTaskItem {
   category: TaskCategoryId;
   icon: TaskIcon;
   completionMode: TaskCompletionMode;
+  subtasks?: TemplateSubtaskDefinition[];
   recurrence: RecurrenceRule;
   timeWindow?: DailyTimeWindow;
   paused?: boolean;
@@ -78,45 +80,51 @@ export function migrateLegacyPresetTitle(title: string): string {
 }
 
 export const BUILTIN_LAST_WAR_PRESETS: readonly PresetTaskItem[] = [
-  // Daily (13 curated items)
+  // Daily (11 curated items; 2 bundled with subtasks)
   {
     id: 'preset-secret-tasks',
     group: 'daily',
     title: '秘密任务',
-    notes: '每日 5 次秘密任务（优先刷金）',
+    notes: '每日秘密任务发送、协助与抢夺（结合今日闪亮任务服务器）',
     category: 'daily',
     icon: { kind: 'tactical', badgeId: 'secret-task' },
-    completionMode: { type: 'counter', targetCount: 5 },
+    completionMode: { type: 'checkbox' },
+    subtasks: [
+      {
+        title: '发送秘密任务',
+        notes: '优先刷金',
+        completionMode: { type: 'counter', targetCount: 5 },
+      },
+      {
+        title: '协助秘密任务',
+        completionMode: { type: 'checkbox' },
+      },
+      {
+        title: '抢夺秘密任务',
+        notes: '结合今日闪亮任务服务器',
+        completionMode: { type: 'counter', targetCount: 4 },
+      },
+    ],
     recurrence: { type: 'daily' },
   },
   {
-    id: 'preset-plunder-secret-tasks',
+    id: 'preset-military-trucks',
     group: 'daily',
-    title: '掠夺秘密任务',
-    notes: '每日 4 次掠夺秘密任务（结合今日闪亮任务服务器）',
-    category: 'daily',
-    icon: { kind: 'tactical', badgeId: 'shiny-star' },
-    completionMode: { type: 'counter', targetCount: 4 },
-    recurrence: { type: 'daily' },
-  },
-  {
-    id: 'preset-truck-dispatch',
-    group: 'daily',
-    title: '军用卡车派遣',
-    notes: '每日 4 次军用卡车派遣',
-    category: 'daily',
-    icon: { kind: 'tactical', badgeId: 'truck' },
-    completionMode: { type: 'counter', targetCount: 4 },
-    recurrence: { type: 'daily' },
-  },
-  {
-    id: 'preset-plunder-trucks',
-    group: 'daily',
-    title: '掠夺卡车',
-    notes: '每日 4 次掠夺卡车',
+    title: '军用卡车',
+    notes: '每日军用卡车派遣与掠夺',
     category: 'daily',
     icon: { kind: 'tactical', badgeId: 'truck' },
-    completionMode: { type: 'counter', targetCount: 4 },
+    completionMode: { type: 'checkbox' },
+    subtasks: [
+      {
+        title: '派遣军用卡车',
+        completionMode: { type: 'counter', targetCount: 4 },
+      },
+      {
+        title: '掠夺卡车',
+        completionMode: { type: 'counter', targetCount: 4 },
+      },
+    ],
     recurrence: { type: 'daily' },
   },
   {
@@ -387,9 +395,26 @@ export function cloneRecurrenceRule(rule: RecurrenceRule): RecurrenceRule {
   }
 }
 
+function cloneTemplateSubtask(
+  sub: TemplateSubtaskDefinition,
+): TemplateSubtaskDefinition {
+  return {
+    title: sub.title,
+    ...(sub.notes ? { notes: sub.notes } : {}),
+    completionMode:
+      sub.completionMode.type === 'counter'
+        ? { type: 'counter', targetCount: sub.completionMode.targetCount }
+        : { type: 'checkbox' },
+  };
+}
+
 export function presetItemToTaskDefinition(
   item: PresetTaskItem,
 ): TemplateTaskDefinition {
+  const subtasks =
+    item.subtasks && item.subtasks.length > 0
+      ? item.subtasks.map(cloneTemplateSubtask)
+      : undefined;
   return {
     kind: 'recurring',
     title: item.title,
@@ -400,6 +425,7 @@ export function presetItemToTaskDefinition(
       item.completionMode.type === 'counter'
         ? { type: 'counter', targetCount: item.completionMode.targetCount }
         : { type: 'checkbox' },
+    ...(subtasks ? { subtasks } : {}),
     recurrence: cloneRecurrenceRule(item.recurrence),
     ...(item.timeWindow ? { timeWindow: { ...item.timeWindow } } : {}),
     ...(item.paused !== undefined ? { paused: item.paused } : {}),

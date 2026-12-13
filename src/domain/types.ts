@@ -210,6 +210,12 @@ export interface LimitedTimeTask {
 
 export type ProfileTask = RecurringTask | LimitedTimeTask;
 
+export interface TemplateSubtaskDefinition {
+  title: string;
+  notes?: string;
+  completionMode: TaskCompletionMode;
+}
+
 export type TemplateTaskDefinition =
   | {
       kind: 'recurring';
@@ -218,6 +224,7 @@ export type TemplateTaskDefinition =
       category: TaskCategoryId;
       icon: TaskIcon;
       completionMode: TaskCompletionMode;
+      subtasks?: TemplateSubtaskDefinition[];
       recurrence: RecurrenceRule;
       timeWindow?: DailyTimeWindow;
       effectiveRange?: EffectiveDateRange;
@@ -230,6 +237,7 @@ export type TemplateTaskDefinition =
       category: TaskCategoryId;
       icon: TaskIcon;
       completionMode: TaskCompletionMode;
+      subtasks?: TemplateSubtaskDefinition[];
       deadlineAt: string;
     };
 

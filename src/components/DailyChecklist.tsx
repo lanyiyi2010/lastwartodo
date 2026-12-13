@@ -926,7 +926,7 @@ export function DailyChecklist({
             </h3>
             <p className="mt-1 max-w-md text-xs text-[var(--text-muted)]">
               {profile.tasks.length === 0
-                ? '一键导入精选游戏预设模板（含 13 项每日必做与 11 项周期/周常/月常），或点击顶部「新增任务」自由创建。'
+                ? '一键导入精选游戏预设模板（含 11 项每日必做，其中 2 项含子任务，与 11 项周期/周常/月常），或点击顶部「新增任务」自由创建。'
                 : '今日暂无排期中的活跃任务。可点击顶部「新增任务」，或从模板 / 公共任务池导入。'}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">

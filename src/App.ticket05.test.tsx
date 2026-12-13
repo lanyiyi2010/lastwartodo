@@ -34,7 +34,14 @@ describe('Ticket 05 — Built-in Last War Preset Templates, Custom Templates & S
 
     // Verify key curated items are visible in Chinese and excluded items are absent
     expect(within(dialog).getByLabelText('秘密任务')).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('掠夺秘密任务')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('军用卡车')).toBeInTheDocument();
+    expect(within(dialog).getByText('含 3 项子任务')).toBeInTheDocument();
+    expect(within(dialog).getByText('含 2 项子任务')).toBeInTheDocument();
+    expect(within(dialog).getByText('发送秘密任务')).toBeInTheDocument();
+    expect(within(dialog).getByText('协助秘密任务')).toBeInTheDocument();
+    expect(within(dialog).getByText('抢夺秘密任务')).toBeInTheDocument();
+    expect(within(dialog).getByText('派遣军用卡车')).toBeInTheDocument();
+    expect(within(dialog).getByText('掠夺卡车')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('免费体力（2次）')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('联盟对决（VS 每日主题）')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('元帅守卫')).toBeInTheDocument();
@@ -64,7 +71,12 @@ describe('Ticket 05 — Built-in Last War Preset Templates, Custom Templates & S
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const checklist = screen.getByLabelText('每日任务清单');
     expect(within(checklist).getByText('秘密任务')).toBeInTheDocument();
+    expect(within(checklist).getByText('0/3')).toBeInTheDocument();
+    expect(within(checklist).getByText('发送秘密任务')).toBeInTheDocument();
     expect(within(checklist).getByText('0 / 5')).toBeInTheDocument();
+    expect(within(checklist).getByText('协助秘密任务')).toBeInTheDocument();
+    expect(within(checklist).getByText('抢夺秘密任务')).toBeInTheDocument();
+    expect(within(checklist).getByText('0 / 4')).toBeInTheDocument();
     expect(within(checklist).getByText('免费体力（2次）')).toBeInTheDocument();
     expect(within(checklist).getByText('0 / 2')).toBeInTheDocument();
     expect(within(checklist).getByText('联盟对决（VS 每日主题）')).toBeInTheDocument();
@@ -72,7 +84,7 @@ describe('Ticket 05 — Built-in Last War Preset Templates, Custom Templates & S
     // 荣耀商店 is lastDayOfMonth -> not scheduled on Jan 5 -> in unscheduled section
     expect(within(checklist).queryByText('荣耀商店')).not.toBeInTheDocument();
     expect(screen.getByLabelText('非今日排期任务')).toBeInTheDocument();
-    expect(screen.getByText('0 / 4')).toBeInTheDocument();
+    expect(screen.getByText('0 / 6')).toBeInTheDocument();
 
     // Can also reopen Template picker anytime via top-bar Add Task modal, and group toggle works
     const dialog2 = await openTemplateImportFromHeader(user);
@@ -84,8 +96,10 @@ describe('Ticket 05 — Built-in Last War Preset Templates, Custom Templates & S
     // Persists across reload
     unmount();
     render(<App env={env} />);
-    expect(within(screen.getByLabelText('每日任务清单')).getByText('秘密任务')).toBeInTheDocument();
-    expect(within(screen.getByLabelText('每日任务清单')).getByText('0 / 5')).toBeInTheDocument();
+    const reloadedChecklist = screen.getByLabelText('每日任务清单');
+    expect(within(reloadedChecklist).getByText('秘密任务')).toBeInTheDocument();
+    expect(within(reloadedChecklist).getByText('0/3')).toBeInTheDocument();
+    expect(within(reloadedChecklist).getByText('0 / 5')).toBeInTheDocument();
   });
 
   it('saves any Profile tasks as a named Custom Template, selectively imports into another Profile as independent copies, and deletes templates cleanly', async () => {

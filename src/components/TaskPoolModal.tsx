@@ -16,8 +16,10 @@ import {
 } from '../domain/schedule';
 import { getTaskCategoryDefinition } from '../domain/taskAssets';
 import type {
+  LimitedTimeSubtask,
   LimitedTimeTask,
   LimitedTimeTaskDraft,
+  RecurringSubtask,
   RecurringTask,
   RecurringTaskDraft,
   TaskPoolItem,
@@ -25,6 +27,11 @@ import type {
 import type { AvatarCompressorFn } from '../env/types';
 import { LimitedTimeTaskModal } from './LimitedTimeTaskModal';
 import { RecurringTaskModal } from './RecurringTaskModal';
+import {
+  SubtaskBundleSummary,
+  SubtaskCountBadge,
+  matchesSubtaskKeyword,
+} from './SubtaskBundleSummary';
 import { TaskIconBadge } from './TaskIconBadge';
 
 interface TaskPoolModalProps {
@@ -48,6 +55,18 @@ interface TaskPoolModalProps {
 function poolItemToEditableRecurringTask(
   item: Extract<TaskPoolItem, { kind: 'recurring' }>,
 ): RecurringTask {
+  const subtasks: RecurringSubtask[] | undefined =
+    item.subtasks && item.subtasks.length > 0
+      ? item.subtasks.map((sub, idx) => ({
+          id: `${item.id}-sub-${idx}`,
+          title: sub.title,
+          ...(sub.notes ? { notes: sub.notes } : {}),
+          completionMode:
+            sub.completionMode.type === 'counter'
+              ? { type: 'counter', targetCount: sub.completionMode.targetCount }
+              : { type: 'checkbox' },
+        }))
+      : undefined;
   return {
     id: item.id,
     kind: 'recurring',
@@ -56,6 +75,7 @@ function poolItemToEditableRecurringTask(
     category: item.category,
     icon: item.icon,
     completionMode: item.completionMode,
+    ...(subtasks ? { subtasks } : {}),
     recurrence: item.recurrence,
     timeWindow: item.timeWindow,
     effectiveRange: item.effectiveRange,
@@ -69,6 +89,20 @@ function poolItemToEditableRecurringTask(
 function poolItemToEditableLimitedTask(
   item: Extract<TaskPoolItem, { kind: 'limited' }>,
 ): LimitedTimeTask {
+  const subtasks: LimitedTimeSubtask[] | undefined =
+    item.subtasks && item.subtasks.length > 0
+      ? item.subtasks.map((sub, idx) => ({
+          id: `${item.id}-sub-${idx}`,
+          title: sub.title,
+          ...(sub.notes ? { notes: sub.notes } : {}),
+          completionMode:
+            sub.completionMode.type === 'counter'
+              ? { type: 'counter', targetCount: sub.completionMode.targetCount }
+              : { type: 'checkbox' },
+          completed: false,
+          counterValue: 0,
+        }))
+      : undefined;
   return {
     id: item.id,
     kind: 'limited',
@@ -77,6 +111,7 @@ function poolItemToEditableLimitedTask(
     category: item.category,
     icon: item.icon,
     completionMode: item.completionMode,
+    ...(subtasks ? { subtasks } : {}),
     deadlineAt: item.deadlineAt,
     counterValue: 0,
     order: 0,
@@ -150,7 +185,8 @@ export function TaskPoolModal({
       return (
         item.title.toLowerCase().includes(keyword) ||
         (item.notes?.toLowerCase().includes(keyword) ?? false) ||
-        catLabel.includes(keyword)
+        catLabel.includes(keyword) ||
+        matchesSubtaskKeyword(item.subtasks, keyword)
       );
     });
   }, [taskPool, searchQuery, kindFilter]);
@@ -336,11 +372,15 @@ export function TaskPoolModal({
                           >
                             {catDef.label}
                           </span>
-                          {item.completionMode.type === 'counter' && (
-                            <span className="rounded bg-[var(--accent-cyan-soft)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-cyan)]">
-                              {item.completionMode.targetCount}/
-                              {item.completionMode.targetCount}
-                            </span>
+                          {item.subtasks && item.subtasks.length > 0 ? (
+                            <SubtaskCountBadge count={item.subtasks.length} />
+                          ) : (
+                            item.completionMode.type === 'counter' && (
+                              <span className="rounded bg-[var(--accent-cyan-soft)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-cyan)]">
+                                {item.completionMode.targetCount}/
+                                {item.completionMode.targetCount}
+                              </span>
+                            )
                           )}
                         </div>
                         {deadlineSnap && (
@@ -352,6 +392,12 @@ export function TaskPoolModal({
                           <p className="mt-1 text-xs text-[var(--text-secondary)]">
                             {item.notes}
                           </p>
+                        )}
+                        {item.subtasks && item.subtasks.length > 0 && (
+                          <SubtaskBundleSummary
+                            parentTitle={item.title}
+                            subtasks={item.subtasks}
+                          />
                         )}
                       </div>
                     </div>

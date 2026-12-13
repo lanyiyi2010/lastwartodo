@@ -28,6 +28,11 @@ import type {
   Profile,
   TaskPoolItem,
 } from '../domain/types';
+import {
+  SubtaskBundleSummary,
+  SubtaskCountBadge,
+  matchesSubtaskKeyword,
+} from './SubtaskBundleSummary';
 import { TaskIconBadge } from './TaskIconBadge';
 
 export type TemplateImportTab = 'presets' | 'custom' | 'pool';
@@ -138,7 +143,8 @@ export function TemplateImportModal({
       return (
         item.title.toLowerCase().includes(keyword) ||
         (item.notes?.toLowerCase().includes(keyword) ?? false) ||
-        categoryLabel.includes(keyword)
+        categoryLabel.includes(keyword) ||
+        matchesSubtaskKeyword(item.subtasks, keyword)
       );
     });
   }, [taskPool, poolSearch, poolKindFilter]);
@@ -440,10 +446,15 @@ export function TemplateImportModal({
                                 <span className="text-xs font-semibold text-[var(--text-primary)]">
                                   {preset.title}
                                 </span>
-                                {preset.completionMode.type === 'counter' && (
-                                  <span className="rounded bg-[var(--accent-cyan-soft)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-cyan)]">
-                                    {preset.completionMode.targetCount}/{preset.completionMode.targetCount}
-                                  </span>
+                                {preset.subtasks && preset.subtasks.length > 0 ? (
+                                  <SubtaskCountBadge count={preset.subtasks.length} />
+                                ) : (
+                                  preset.completionMode.type === 'counter' && (
+                                    <span className="rounded bg-[var(--accent-cyan-soft)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-cyan)]">
+                                      {preset.completionMode.targetCount}/
+                                      {preset.completionMode.targetCount}
+                                    </span>
+                                  )
                                 )}
                               </div>
                               <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -460,6 +471,12 @@ export function TemplateImportModal({
                                 <p className="mt-1 text-[11px] text-[var(--text-muted)]">
                                   {preset.notes}
                                 </p>
+                              )}
+                              {preset.subtasks && preset.subtasks.length > 0 && (
+                                <SubtaskBundleSummary
+                                  parentTitle={preset.title}
+                                  subtasks={preset.subtasks}
+                                />
                               )}
                             </div>
                           </label>
@@ -613,37 +630,54 @@ export function TemplateImportModal({
                         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                           {tpl.tasks.map((taskDef, idx) => {
                             const checked = selectedIndices.includes(idx);
+                            const hasSubtasks =
+                              Boolean(taskDef.subtasks && taskDef.subtasks.length > 0);
                             return (
                               <label
                                 key={`${tpl.id}-${idx}`}
-                                className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs"
+                                className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs"
                               >
                                 <input
                                   type="checkbox"
                                   checked={checked}
                                   onChange={() => toggleCustomTemplateItem(tpl.id, idx)}
                                   aria-label={taskDef.title}
-                                  className="h-3.5 w-3.5 accent-[var(--accent-cyan)]"
+                                  className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--accent-cyan)]"
                                 />
                                 <TaskIconBadge
                                   icon={taskDef.icon}
                                   title={taskDef.title}
                                   size="xs"
+                                  className="mt-0.5"
                                 />
-                                <span className="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">
-                                  {taskDef.title}
-                                </span>
-                                {taskDef.completionMode.type === 'counter' && (
-                                  <span className="font-mono text-[10px] text-[var(--accent-cyan)]">
-                                    {taskDef.completionMode.targetCount}/
-                                    {taskDef.completionMode.targetCount}
-                                  </span>
-                                )}
-                                <span className="text-[10px] text-[var(--text-muted)]">
-                                  {taskDef.kind === 'limited'
-                                    ? '限时'
-                                    : formatRecurrenceSummary(taskDef.recurrence)}
-                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="min-w-0 truncate font-medium text-[var(--text-primary)]">
+                                      {taskDef.title}
+                                    </span>
+                                    {hasSubtasks && taskDef.subtasks ? (
+                                      <SubtaskCountBadge count={taskDef.subtasks.length} />
+                                    ) : (
+                                      taskDef.completionMode.type === 'counter' && (
+                                        <span className="font-mono text-[10px] text-[var(--accent-cyan)]">
+                                          {taskDef.completionMode.targetCount}/
+                                          {taskDef.completionMode.targetCount}
+                                        </span>
+                                      )
+                                    )}
+                                    <span className="text-[10px] text-[var(--text-muted)]">
+                                      {taskDef.kind === 'limited'
+                                        ? '限时'
+                                        : formatRecurrenceSummary(taskDef.recurrence)}
+                                    </span>
+                                  </div>
+                                  {hasSubtasks && taskDef.subtasks && (
+                                    <SubtaskBundleSummary
+                                      parentTitle={taskDef.title}
+                                      subtasks={taskDef.subtasks}
+                                    />
+                                  )}
+                                </div>
                               </label>
                             );
                           })}
@@ -769,11 +803,15 @@ export function TemplateImportModal({
                             >
                               {catDef.label}
                             </span>
-                            {item.completionMode.type === 'counter' && (
-                              <span className="rounded bg-[var(--accent-cyan-soft)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-cyan)]">
-                                {item.completionMode.targetCount}/
-                                {item.completionMode.targetCount}
-                              </span>
+                            {item.subtasks && item.subtasks.length > 0 ? (
+                              <SubtaskCountBadge count={item.subtasks.length} />
+                            ) : (
+                              item.completionMode.type === 'counter' && (
+                                <span className="rounded bg-[var(--accent-cyan-soft)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-cyan)]">
+                                  {item.completionMode.targetCount}/
+                                  {item.completionMode.targetCount}
+                                </span>
+                              )
                             )}
                           </div>
                           {deadlineSnap && (
@@ -785,6 +823,12 @@ export function TemplateImportModal({
                             <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
                               {item.notes}
                             </p>
+                          )}
+                          {item.subtasks && item.subtasks.length > 0 && (
+                            <SubtaskBundleSummary
+                              parentTitle={item.title}
+                              subtasks={item.subtasks}
+                            />
                           )}
                         </div>
                       </label>

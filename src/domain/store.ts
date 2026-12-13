@@ -76,6 +76,7 @@ import type {
   SyncTombstones,
   TaskCompletionMode,
   TaskPoolItem,
+  TemplateSubtaskDefinition,
   TemplateTaskDefinition,
   ThemeMode,
   WatchedServerSpec,
@@ -303,6 +304,54 @@ function normalizeRecurringSubtasks(raw: unknown): RecurringSubtask[] | undefine
     }
   }
   return result.length > 0 ? result : undefined;
+}
+
+function normalizeTemplateSubtasks(
+  raw: unknown,
+): TemplateSubtaskDefinition[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const result: TemplateSubtaskDefinition[] = [];
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.title !== 'string') {
+      continue;
+    }
+    const title = item.title.trim();
+    if (!title) {
+      continue;
+    }
+    const notes =
+      typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim() : undefined;
+    result.push({
+      title,
+      ...(notes ? { notes } : {}),
+      completionMode: sanitizeCompletionMode(item.completionMode),
+    });
+  }
+  return result.length > 0 ? result : undefined;
+}
+
+function cloneTemplateSubtasks(
+  subtasks?: readonly TemplateSubtaskDefinition[],
+): TemplateSubtaskDefinition[] | undefined {
+  if (!subtasks || subtasks.length === 0) {
+    return undefined;
+  }
+  const cloned: TemplateSubtaskDefinition[] = [];
+  for (const sub of subtasks) {
+    const title = sub.title.trim();
+    if (!title) {
+      continue;
+    }
+    const notes = sub.notes?.trim() ? sub.notes.trim() : undefined;
+    cloned.push({
+      title,
+      ...(notes ? { notes } : {}),
+      completionMode: sanitizeCompletionMode(sub.completionMode),
+    });
+  }
+  return cloned.length > 0 ? cloned : undefined;
 }
 
 function clampLimitedSubtaskProgress(
@@ -1147,6 +1196,7 @@ function sanitizeTemplateTaskDefinition(
   const title = migrateLegacyPresetTitle(trimmedTitle);
   const notes =
     typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined;
+  const subtasks = normalizeTemplateSubtasks(raw.subtasks);
 
   if (raw.kind === 'limited') {
     if (!isValidIsoTimestamp(raw.deadlineAt)) {
@@ -1159,6 +1209,7 @@ function sanitizeTemplateTaskDefinition(
       category: sanitizeTaskCategory(raw.category),
       icon: sanitizeTaskIcon(raw.icon),
       completionMode: sanitizeCompletionMode(raw.completionMode),
+      ...(subtasks ? { subtasks } : {}),
       deadlineAt: new Date(Date.parse(raw.deadlineAt)).toISOString(),
     };
   }
@@ -1170,6 +1221,7 @@ function sanitizeTemplateTaskDefinition(
     category: sanitizeTaskCategory(raw.category),
     icon: sanitizeTaskIcon(raw.icon),
     completionMode: sanitizeCompletionMode(raw.completionMode),
+    ...(subtasks ? { subtasks } : {}),
     recurrence: sanitizeRecurrenceRule(raw.recurrence, fallbackGameDay),
     ...(sanitizeTimeWindow(raw.timeWindow)
       ? { timeWindow: sanitizeTimeWindow(raw.timeWindow) }
@@ -1632,6 +1684,7 @@ export function updateProfilePreferences(
 function cloneTemplateTaskDefinition(
   def: TemplateTaskDefinition,
 ): TemplateTaskDefinition {
+  const subtasks = cloneTemplateSubtasks(def.subtasks);
   if (def.kind === 'limited') {
     return {
       kind: 'limited',
@@ -1643,6 +1696,7 @@ function cloneTemplateTaskDefinition(
         def.completionMode.type === 'counter'
           ? { type: 'counter', targetCount: def.completionMode.targetCount }
           : { type: 'checkbox' },
+      ...(subtasks ? { subtasks } : {}),
       deadlineAt: def.deadlineAt,
     };
   }
@@ -1656,6 +1710,7 @@ function cloneTemplateTaskDefinition(
       def.completionMode.type === 'counter'
         ? { type: 'counter', targetCount: def.completionMode.targetCount }
         : { type: 'checkbox' },
+    ...(subtasks ? { subtasks } : {}),
     recurrence: cloneRecurrenceRule(def.recurrence),
     ...(def.timeWindow ? { timeWindow: { ...def.timeWindow } } : {}),
     ...(def.effectiveRange ? { effectiveRange: { ...def.effectiveRange } } : {}),
@@ -1666,6 +1721,7 @@ function cloneTemplateTaskDefinition(
 export function profileTaskToTemplateDefinition(
   task: ProfileTask,
 ): TemplateTaskDefinition {
+  const subtasks = cloneTemplateSubtasks(task.subtasks);
   if (task.kind === 'limited') {
     return cloneTemplateTaskDefinition({
       kind: 'limited',
@@ -1674,6 +1730,7 @@ export function profileTaskToTemplateDefinition(
       category: task.category,
       icon: task.icon,
       completionMode: task.completionMode,
+      ...(subtasks ? { subtasks } : {}),
       deadlineAt: task.deadlineAt,
     });
   }
@@ -1684,6 +1741,7 @@ export function profileTaskToTemplateDefinition(
     category: task.category,
     icon: task.icon,
     completionMode: task.completionMode,
+    ...(subtasks ? { subtasks } : {}),
     recurrence: task.recurrence,
     ...(task.timeWindow ? { timeWindow: task.timeWindow } : {}),
     ...(task.effectiveRange ? { effectiveRange: task.effectiveRange } : {}),
@@ -1726,6 +1784,37 @@ function upsertTaskPoolDefinition(
     updatedAt: nowIso,
   };
   return [...pool, created];
+}
+
+function captureTaskToPoolIfEnabled(
+  state: AppState,
+  capturedTask: ProfileTask | null,
+  captureToTaskPool: boolean | undefined,
+  nowIso: string,
+): AppState {
+  if (captureToTaskPool === false || !capturedTask) {
+    return state;
+  }
+
+  const nextTaskPool = upsertTaskPoolDefinition(
+    state.taskPool,
+    profileTaskToTemplateDefinition(capturedTask),
+    nowIso,
+  );
+  const upsertedPoolItem = nextTaskPool.find(
+    (item) => getTaskPoolSignature(item) === getTaskPoolSignature(capturedTask),
+  );
+  const nextTombstones = upsertedPoolItem
+    ? clearTombstones(state.tombstones, 'taskPool', [upsertedPoolItem.id])
+    : state.tombstones;
+
+  return withUpdatedTombstones(
+    {
+      ...state,
+      taskPool: nextTaskPool,
+    },
+    nextTombstones,
+  );
 }
 
 export function addRecurringTask(
@@ -1774,28 +1863,11 @@ export function addRecurringTask(
     };
   });
 
-  if (draft.captureToTaskPool === false || !capturedTask) {
-    return nextState;
-  }
-
-  const nextTaskPool = upsertTaskPoolDefinition(
-    nextState.taskPool,
-    profileTaskToTemplateDefinition(capturedTask),
+  return captureTaskToPoolIfEnabled(
+    nextState,
+    capturedTask,
+    draft.captureToTaskPool,
     nowIso,
-  );
-  const upsertedPoolItem = nextTaskPool.find(
-    (item) => getTaskPoolSignature(item) === getTaskPoolSignature(capturedTask!),
-  );
-  const nextTombstones = upsertedPoolItem
-    ? clearTombstones(nextState.tombstones, 'taskPool', [upsertedPoolItem.id])
-    : nextState.tombstones;
-
-  return withUpdatedTombstones(
-    {
-      ...nextState,
-      taskPool: nextTaskPool,
-    },
-    nextTombstones,
   );
 }
 
@@ -1953,28 +2025,11 @@ export function addLimitedTimeTask(
     };
   });
 
-  if (draft.captureToTaskPool === false || !capturedTask) {
-    return nextState;
-  }
-
-  const nextTaskPool = upsertTaskPoolDefinition(
-    nextState.taskPool,
-    profileTaskToTemplateDefinition(capturedTask),
+  return captureTaskToPoolIfEnabled(
+    nextState,
+    capturedTask,
+    draft.captureToTaskPool,
     nowIso,
-  );
-  const upsertedPoolItem = nextTaskPool.find(
-    (item) => getTaskPoolSignature(item) === getTaskPoolSignature(capturedTask!),
-  );
-  const nextTombstones = upsertedPoolItem
-    ? clearTombstones(nextState.tombstones, 'taskPool', [upsertedPoolItem.id])
-    : nextState.tombstones;
-
-  return withUpdatedTombstones(
-    {
-      ...nextState,
-      taskPool: nextTaskPool,
-    },
-    nextTombstones,
   );
 }
 
@@ -3466,6 +3521,17 @@ export function importTaskDefinitionsToActiveProfile(
         }
         const normalizedDeadline = new Date(Date.parse(def.deadlineAt)).toISOString();
         const isExpired = Date.parse(normalizedDeadline) <= nowMs;
+        const limitedSubtasks: LimitedTimeSubtask[] | undefined =
+          def.subtasks && def.subtasks.length > 0
+            ? def.subtasks.map((sub) => ({
+                id: createSubtaskId(),
+                title: sub.title,
+                ...(sub.notes ? { notes: sub.notes } : {}),
+                completionMode: sanitizeCompletionMode(sub.completionMode),
+                completed: false,
+                counterValue: 0,
+              }))
+            : undefined;
         clonedTasks.push({
           id: createId('task'),
           kind: 'limited',
@@ -3474,6 +3540,7 @@ export function importTaskDefinitionsToActiveProfile(
           category: sanitizeTaskCategory(def.category),
           icon: sanitizeTaskIcon(def.icon),
           completionMode: sanitizeCompletionMode(def.completionMode),
+          ...(limitedSubtasks ? { subtasks: limitedSubtasks } : {}),
           deadlineAt: normalizedDeadline,
           counterValue: 0,
           ...(isExpired
@@ -3484,6 +3551,15 @@ export function importTaskDefinitionsToActiveProfile(
           updatedAt: nowIso,
         });
       } else {
+        const recurringSubtasks: RecurringSubtask[] | undefined =
+          def.subtasks && def.subtasks.length > 0
+            ? def.subtasks.map((sub) => ({
+                id: createSubtaskId(),
+                title: sub.title,
+                ...(sub.notes ? { notes: sub.notes } : {}),
+                completionMode: sanitizeCompletionMode(sub.completionMode),
+              }))
+            : undefined;
         clonedTasks.push({
           id: createId('task'),
           kind: 'recurring',
@@ -3492,6 +3568,7 @@ export function importTaskDefinitionsToActiveProfile(
           category: sanitizeTaskCategory(def.category),
           icon: sanitizeTaskIcon(def.icon),
           completionMode: sanitizeCompletionMode(def.completionMode),
+          ...(recurringSubtasks ? { subtasks: recurringSubtasks } : {}),
           recurrence: sanitizeRecurrenceRule(def.recurrence, profile.dailyState.gameDay),
           ...(sanitizeTimeWindow(def.timeWindow)
             ? { timeWindow: sanitizeTimeWindow(def.timeWindow) }
@@ -3665,11 +3742,16 @@ export function updateTaskPoolItem(
   let updatedItem: TaskPoolItem;
   if (existing.kind === 'limited') {
     const limitedPatch = patch as LimitedTimeTaskDraft;
+    const { subtasks: _prevSubtasks, ...restExisting } = existing;
+    const nextSubtasks =
+      'subtasks' in limitedPatch
+        ? normalizeTemplateSubtasks(limitedPatch.subtasks)
+        : existing.subtasks;
     const deadlineAt = isValidIsoTimestamp(limitedPatch.deadlineAt)
       ? new Date(Date.parse(limitedPatch.deadlineAt)).toISOString()
       : existing.deadlineAt;
     updatedItem = {
-      ...existing,
+      ...restExisting,
       title,
       notes:
         'notes' in limitedPatch
@@ -3689,13 +3771,19 @@ export function updateTaskPoolItem(
         limitedPatch.completionMode !== undefined
           ? sanitizeCompletionMode(limitedPatch.completionMode)
           : existing.completionMode,
+      ...(nextSubtasks ? { subtasks: nextSubtasks } : {}),
       deadlineAt,
       updatedAt: nowIso,
     };
   } else {
     const recurringPatch = patch as RecurringTaskDraft;
+    const { subtasks: _prevSubtasks, ...restExisting } = existing;
+    const nextSubtasks =
+      'subtasks' in recurringPatch
+        ? normalizeTemplateSubtasks(recurringPatch.subtasks)
+        : existing.subtasks;
     updatedItem = {
-      ...existing,
+      ...restExisting,
       title,
       notes:
         'notes' in recurringPatch
@@ -3715,6 +3803,7 @@ export function updateTaskPoolItem(
         recurringPatch.completionMode !== undefined
           ? sanitizeCompletionMode(recurringPatch.completionMode)
           : existing.completionMode,
+      ...(nextSubtasks ? { subtasks: nextSubtasks } : {}),
       recurrence:
         recurringPatch.recurrence !== undefined
           ? sanitizeRecurrenceRule(

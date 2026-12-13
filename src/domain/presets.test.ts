@@ -30,7 +30,7 @@ import {
 } from './store';
 
 describe('Built-in Last War: Survival Preset Template Pack', () => {
-  it('contains the exact curated 13 Daily and 11 Periodic/Weekly/Monthly tasks and excludes Free Recruit, Alliance Help/Likes, and Desert Storm', () => {
+  it('contains the exact curated 11 Daily and 11 Periodic/Weekly/Monthly tasks (with Secret Tasks and Military Trucks bundled with subtasks) and excludes Free Recruit, Alliance Help/Likes, and Desert Storm', () => {
     expect(BUILTIN_PRESET_GROUPS.map((g) => g.id)).toEqual(['daily', 'periodic']);
 
     const dailyPresets = getPresetsByGroup('daily');
@@ -38,9 +38,7 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
 
     expect(dailyPresets.map((item) => item.title)).toEqual([
       '秘密任务',
-      '掠夺秘密任务',
-      '军用卡车派遣',
-      '掠夺卡车',
+      '军用卡车',
       '雷达任务',
       '联盟科技捐献',
       'VIP 宝箱与每日商店',
@@ -51,7 +49,7 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
       '免费体力（2次）',
       '末日行者',
     ]);
-    expect(dailyPresets).toHaveLength(13);
+    expect(dailyPresets).toHaveLength(11);
 
     expect(periodicPresets.map((item) => item.title)).toEqual([
       '联盟对决（VS 每日主题）',
@@ -67,7 +65,7 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
       '荣耀商店',
     ]);
     expect(periodicPresets).toHaveLength(11);
-    expect(BUILTIN_LAST_WAR_PRESETS).toHaveLength(24);
+    expect(BUILTIN_LAST_WAR_PRESETS).toHaveLength(22);
 
     // Every preset id must be unique
     const uniqueIds = new Set(BUILTIN_LAST_WAR_PRESETS.map((item) => item.id));
@@ -90,23 +88,33 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
       BUILTIN_LAST_WAR_PRESETS.map((item) => [item.title, item]),
     );
 
-    // Counter Task targets
-    expect(byTitle.get('秘密任务')?.completionMode).toEqual({
-      type: 'counter',
-      targetCount: 5,
-    });
-    expect(byTitle.get('掠夺秘密任务')?.completionMode).toEqual({
-      type: 'counter',
-      targetCount: 4,
-    });
-    expect(byTitle.get('军用卡车派遣')?.completionMode).toEqual({
-      type: 'counter',
-      targetCount: 4,
-    });
-    expect(byTitle.get('掠夺卡车')?.completionMode).toEqual({
-      type: 'counter',
-      targetCount: 4,
-    });
+    // Bundled Subtask presets (Secret Tasks & Military Trucks) and Counter Task targets
+    expect(byTitle.get('秘密任务')?.subtasks).toEqual([
+      {
+        title: '发送秘密任务',
+        notes: '优先刷金',
+        completionMode: { type: 'counter', targetCount: 5 },
+      },
+      {
+        title: '协助秘密任务',
+        completionMode: { type: 'checkbox' },
+      },
+      {
+        title: '抢夺秘密任务',
+        notes: '结合今日闪亮任务服务器',
+        completionMode: { type: 'counter', targetCount: 4 },
+      },
+    ]);
+    expect(byTitle.get('军用卡车')?.subtasks).toEqual([
+      {
+        title: '派遣军用卡车',
+        completionMode: { type: 'counter', targetCount: 4 },
+      },
+      {
+        title: '掠夺卡车',
+        completionMode: { type: 'counter', targetCount: 4 },
+      },
+    ]);
     expect(byTitle.get('免费体力（2次）')?.completionMode).toEqual({
       type: 'counter',
       targetCount: 2,
@@ -114,6 +122,7 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
     expect(byTitle.get('雷达任务')?.completionMode).toEqual({
       type: 'checkbox',
     });
+    expect(byTitle.get('雷达任务')?.subtasks).toBeUndefined();
 
     // Recurrence schedule verification against concrete Game Days
     // Anchor Monday = 2026-01-05 (Week 1)
@@ -184,11 +193,28 @@ describe('Built-in Last War: Survival Preset Template Pack', () => {
     expect(matchesRecurrenceRule(honorRule, '2026-04-30')).toBe(true);
     expect(matchesRecurrenceRule(honorRule, '2026-01-31')).toBe(true);
 
-    // Converts cleanly to an independent TemplateTaskDefinition
+    // Converts cleanly to an independent TemplateTaskDefinition (preserving subtasks when present)
     const converted = presetItemToTaskDefinition(byTitle.get('秘密任务')!);
     expect(converted.kind).toBe('recurring');
     expect(converted.title).toBe('秘密任务');
-    expect(converted.completionMode).toEqual({ type: 'counter', targetCount: 5 });
+    expect(converted.subtasks).toEqual([
+      {
+        title: '发送秘密任务',
+        notes: '优先刷金',
+        completionMode: { type: 'counter', targetCount: 5 },
+      },
+      {
+        title: '协助秘密任务',
+        completionMode: { type: 'checkbox' },
+      },
+      {
+        title: '抢夺秘密任务',
+        notes: '结合今日闪亮任务服务器',
+        completionMode: { type: 'counter', targetCount: 4 },
+      },
+    ]);
+    const convertedFlat = presetItemToTaskDefinition(byTitle.get('雷达任务')!);
+    expect(convertedFlat.subtasks).toBeUndefined();
   });
 });
 
@@ -212,12 +238,20 @@ describe('Store — Preset Import, Custom Templates & Shared Task Pool', () => {
       '3v3 乱斗',
       '荣耀商店',
     ]);
-    expect(mainTasks[0].completionMode).toEqual({ type: 'counter', targetCount: 5 });
+    expect(mainTasks[0].subtasks).toHaveLength(3);
+    expect(mainTasks[0].subtasks?.map((s) => s.title)).toEqual([
+      '发送秘密任务',
+      '协助秘密任务',
+      '抢夺秘密任务',
+    ]);
+    expect(mainTasks[0].subtasks?.every((s) => s.id.startsWith('sub_'))).toBe(true);
+    expect(getActiveProfile(state).dailyState.completedTaskIds).toEqual({});
+    expect(getActiveProfile(state).dailyState.taskCounts).toEqual({});
     expect(mainTasks[2].kind === 'recurring' && mainTasks[2].recurrence).toEqual({
       type: 'lastDayOfMonth',
     });
 
-    // Create alt Profile and import same presets -> must get fresh distinct IDs
+    // Create alt Profile and import same presets -> must get fresh distinct parent and subtask IDs
     state = createProfile(
       state,
       { name: '二服小号', homeServerId: 205, avatar: { kind: 'preset', presetId: 'tank' } },
@@ -228,17 +262,26 @@ describe('Store — Preset Import, Custom Templates & Shared Task Pool', () => {
     const altTask = getActiveProfile(state).tasks[0];
     const mainSecret = state.profiles.find((p) => p.id === mainId)!.tasks[0];
     expect(altTask.id).not.toBe(mainSecret.id);
+    const mainSubIds = new Set(mainSecret.subtasks?.map((s) => s.id) ?? []);
+    expect(altTask.subtasks?.every((s) => !mainSubIds.has(s.id))).toBe(true);
 
-    // Mutating alt's Secret Tasks never affects main's Secret Tasks
+    // Mutating alt's Secret Tasks and subtasks never affects main's Secret Tasks
     state = updateRecurringTask(
       state,
       altTask.id,
-      { title: '秘密任务（小号）', completionMode: { type: 'counter', targetCount: 3 } },
+      {
+        title: '秘密任务（小号）',
+        subtasks: [{ title: '只做发送', completionMode: { type: 'counter', targetCount: 3 } }],
+      },
       now,
     );
     const mainSecretAfter = state.profiles.find((p) => p.id === mainId)!.tasks[0];
     expect(mainSecretAfter.title).toBe('秘密任务');
-    expect(mainSecretAfter.completionMode).toEqual({ type: 'counter', targetCount: 5 });
+    expect(mainSecretAfter.subtasks).toHaveLength(3);
+    expect(mainSecretAfter.subtasks?.[0].completionMode).toEqual({
+      type: 'counter',
+      targetCount: 5,
+    });
   });
 
   it('saves any Profile tasks as a named Custom Template, selectively imports into another Profile as independent copies, and deletes templates cleanly', () => {
