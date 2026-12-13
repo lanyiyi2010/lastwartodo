@@ -71,10 +71,13 @@ import {
   deleteProfile,
   deleteTask,
   deleteTaskPoolItem,
+  getAbsorbableFlatTasks,
   getActiveProfile,
+  getTaskCounterValue,
   importCustomTemplateToActiveProfile,
   importFromTaskPoolToActiveProfile,
   importPresetsToActiveProfile,
+  isTaskCompleted,
   loadState,
   purgeAllArchivedLimitedTasks,
   purgeArchivedLimitedTask,
@@ -99,8 +102,36 @@ import {
   updateSettings,
   updateTaskPoolItem,
 } from './domain/store';
-import type { AppState, LimitedTimeTask, RecurringTask } from './domain/types';
+import type {
+  AppState,
+  DailyState,
+  LimitedTimeTask,
+  ProfileTask,
+  RecurringTask,
+} from './domain/types';
+import type { AbsorbableTaskOption } from './components/SubtaskEditorSection';
 import type { AppEnvironment, Clock } from './env/types';
+
+function toAbsorbableTaskOption(
+  task: ProfileTask,
+  dailyState: DailyState,
+): AbsorbableTaskOption {
+  const completed = isTaskCompleted(task, dailyState);
+  const counterValue = getTaskCounterValue(task, dailyState);
+  const progressLabel =
+    task.completionMode.type === 'counter'
+      ? `${counterValue}/${task.completionMode.targetCount}`
+      : completed
+        ? '已完成'
+        : '未完成';
+  return {
+    id: task.id,
+    title: task.title,
+    notes: task.notes,
+    completionMode: task.completionMode,
+    progressLabel,
+  };
+}
 
 function useLiveNow(clock: Clock): Date {
   const [now, setNow] = useState<Date>(() => clock.now());
@@ -702,6 +733,36 @@ export function App({ env, onLockAccessGate }: AppProps) {
         ) ?? null)
       : null;
 
+  const editingRecurringProgress = editingRecurringTask
+    ? {
+        completed: isTaskCompleted(editingRecurringTask, activeProfile.dailyState),
+        counterValue: getTaskCounterValue(editingRecurringTask, activeProfile.dailyState),
+      }
+    : undefined;
+
+  const absorbableRecurringOptions = editingRecurringTask
+    ? getAbsorbableFlatTasks(
+        activeProfile,
+        editingRecurringTask.id,
+        'recurring',
+      ).map((task) => toAbsorbableTaskOption(task, activeProfile.dailyState))
+    : undefined;
+
+  const editingLimitedProgress = editingLimitedTask
+    ? {
+        completed: Boolean(editingLimitedTask.completedAt),
+        counterValue: editingLimitedTask.counterValue,
+      }
+    : undefined;
+
+  const absorbableLimitedOptions = editingLimitedTask
+    ? getAbsorbableFlatTasks(
+        activeProfile,
+        editingLimitedTask.id,
+        'limited',
+      ).map((task) => toAbsorbableTaskOption(task, activeProfile.dailyState))
+    : undefined;
+
   return (
     <div
       data-testid="app-shell"
@@ -1020,6 +1081,8 @@ export function App({ env, onLockAccessGate }: AppProps) {
         localTimeZone={env.localTimeZone}
         cycleAnchorWeekStart={effectiveState.settings.cycleAnchorWeekStart}
         compressAvatar={compressAvatar}
+        currentTaskProgress={editingRecurringProgress}
+        absorbableTasks={absorbableRecurringOptions}
         onSubmit={(draft) => {
           if (recurringModalState.mode === 'edit' && recurringModalState.taskId) {
             applyMutation((prev, currentNow) =>
@@ -1058,6 +1121,8 @@ export function App({ env, onLockAccessGate }: AppProps) {
         now={now}
         localTimeZone={env.localTimeZone}
         compressAvatar={compressAvatar}
+        currentTaskProgress={editingLimitedProgress}
+        absorbableTasks={absorbableLimitedOptions}
         onSubmit={(draft) => {
           if (limitedModalState.mode === 'edit' && limitedModalState.taskId) {
             applyMutation((prev, currentNow) =>

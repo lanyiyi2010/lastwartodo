@@ -305,7 +305,7 @@ function normalizeRecurringSubtasks(raw: unknown): RecurringSubtask[] | undefine
   return result.length > 0 ? result : undefined;
 }
 
-function clampLimitedSubtaskProgress(
+function clampSubtaskProgress(
   completionMode: TaskCompletionMode,
   rawCompleted: unknown,
   rawCounterValue: unknown,
@@ -327,6 +327,55 @@ function clampLimitedSubtaskProgress(
     completed: Boolean(rawCompleted),
     counterValue: 0,
   };
+}
+
+function materializeRecurringSubtasks(
+  raw: unknown,
+  existingSubtasks: readonly RecurringSubtask[] | undefined,
+  completedTaskIds: Record<string, boolean>,
+  taskCounts: Record<string, number>,
+): RecurringSubtask[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const existingIds = new Set((existingSubtasks ?? []).map((sub) => sub.id));
+  const seenIds = new Set<string>();
+  const result: RecurringSubtask[] = [];
+
+  for (const item of raw) {
+    const base = sanitizeBaseSubtaskItem(item, seenIds);
+    if (!base) {
+      continue;
+    }
+    result.push(base);
+
+    const record = item as Record<string, unknown>;
+    const seed = isRecord(record.seedProgress) ? record.seedProgress : undefined;
+    if (seed && !existingIds.has(base.id)) {
+      const progress = clampSubtaskProgress(
+        base.completionMode,
+        seed.completed,
+        seed.counterValue,
+      );
+      if (base.completionMode.type === 'counter') {
+        if (progress.counterValue > 0) {
+          taskCounts[base.id] = progress.counterValue;
+        } else {
+          delete taskCounts[base.id];
+        }
+        delete completedTaskIds[base.id];
+      } else {
+        if (progress.completed) {
+          completedTaskIds[base.id] = true;
+        } else {
+          delete completedTaskIds[base.id];
+        }
+        delete taskCounts[base.id];
+      }
+    }
+  }
+
+  return result.length > 0 ? result : undefined;
 }
 
 function normalizeLimitedTimeSubtasks(
@@ -353,7 +402,7 @@ function normalizeLimitedTimeSubtasks(
     let progress: { completed: boolean; counterValue: number };
     if (existing) {
       if (existing.completionMode.type === base.completionMode.type) {
-        progress = clampLimitedSubtaskProgress(
+        progress = clampSubtaskProgress(
           base.completionMode,
           existing.completed,
           existing.counterValue,
@@ -362,13 +411,13 @@ function normalizeLimitedTimeSubtasks(
         progress = { completed: false, counterValue: 0 };
       }
     } else if (seed) {
-      progress = clampLimitedSubtaskProgress(
+      progress = clampSubtaskProgress(
         base.completionMode,
         seed.completed,
         seed.counterValue,
       );
     } else {
-      progress = clampLimitedSubtaskProgress(
+      progress = clampSubtaskProgress(
         base.completionMode,
         record.completed,
         record.counterValue,
@@ -1443,6 +1492,106 @@ export function isTaskCompleted(
   return dailyState.completedTaskIds[task.id] === true;
 }
 
+export function getAbsorbableFlatTasks(
+  profile: Profile,
+  parentTaskId: string,
+  kind: 'recurring',
+): RecurringTask[];
+export function getAbsorbableFlatTasks(
+  profile: Profile,
+  parentTaskId: string,
+  kind: 'limited',
+): LimitedTimeTask[];
+export function getAbsorbableFlatTasks(
+  profile: Profile,
+  parentTaskId: string,
+  kind: 'recurring' | 'limited',
+): ProfileTask[] {
+  return profile.tasks.filter((task) => {
+    if (task.id === parentTaskId || task.kind !== kind) {
+      return false;
+    }
+    if (task.kind === 'limited' && task.archivedAt) {
+      return false;
+    }
+    if (task.subtasks && task.subtasks.length > 0) {
+      return false;
+    }
+    return true;
+  });
+}
+
+function mergeSubtasksWithAbsorbedDrafts(
+  hasDraftSubtasks: boolean,
+  draftSubtasks: readonly SubtaskDraft[] | undefined,
+  existingSubtasks: readonly (RecurringSubtask | LimitedTimeSubtask)[] | undefined,
+  absorbedDrafts: readonly SubtaskDraft[],
+): unknown {
+  if (hasDraftSubtasks) {
+    return [...(draftSubtasks ?? []), ...absorbedDrafts];
+  }
+  if (absorbedDrafts.length > 0) {
+    return [...(existingSubtasks ?? []), ...absorbedDrafts];
+  }
+  return undefined;
+}
+
+function resolveAbsorbedSubtaskDrafts(
+  profile: Profile,
+  parentTaskId: string,
+  kind: 'recurring' | 'limited',
+  absorbTaskIds: readonly string[] | undefined,
+): { absorbedIds: Set<string>; absorbedDrafts: SubtaskDraft[] } {
+  const absorbedIds = new Set<string>();
+  const absorbedDrafts: SubtaskDraft[] = [];
+  if (!absorbTaskIds || absorbTaskIds.length === 0) {
+    return { absorbedIds, absorbedDrafts };
+  }
+
+  const eligible = getAbsorbableFlatTasks(
+    profile,
+    parentTaskId,
+    kind as 'recurring',
+  ) as ProfileTask[];
+  const eligibleById = new Map(eligible.map((task) => [task.id, task]));
+
+  for (const candidateId of absorbTaskIds) {
+    if (absorbedIds.has(candidateId)) {
+      continue;
+    }
+    const target = eligibleById.get(candidateId);
+    if (!target) {
+      continue;
+    }
+    absorbedIds.add(target.id);
+    const seedProgress =
+      target.kind === 'limited'
+        ? {
+            completed: Boolean(target.completedAt),
+            counterValue: target.counterValue,
+          }
+        : target.completionMode.type === 'counter'
+          ? {
+              completed: isTaskCompleted(target, profile.dailyState),
+              counterValue: getTaskCounterValue(target, profile.dailyState),
+            }
+          : {
+              completed: isTaskCompleted(target, profile.dailyState),
+            };
+    absorbedDrafts.push({
+      title: target.title,
+      ...(target.notes ? { notes: target.notes } : {}),
+      completionMode:
+        target.completionMode.type === 'counter'
+          ? { type: 'counter', targetCount: target.completionMode.targetCount }
+          : { type: 'checkbox' },
+      seedProgress,
+    });
+  }
+
+  return { absorbedIds, absorbedDrafts };
+}
+
 export function createProfile(
   state: AppState,
   draft: ProfileDraft,
@@ -1810,8 +1959,9 @@ export function updateRecurringTask(
     return state;
   }
   const nowIso = now.toISOString();
+  const absorbedTombstoneKeys: string[] = [];
 
-  return updateActiveProfile(state, now, (profile) => {
+  const nextState = updateActiveProfile(state, now, (profile) => {
     const existing = profile.tasks.find((task) => task.id === taskId);
     if (!existing || existing.kind !== 'recurring') {
       return profile;
@@ -1822,13 +1972,33 @@ export function updateRecurringTask(
         ? sanitizeCompletionMode(draft.completionMode)
         : existing.completionMode;
 
-    const nextSubtasks =
-      'subtasks' in draft
-        ? normalizeRecurringSubtasks(draft.subtasks)
-        : existing.subtasks;
+    const { absorbedIds, absorbedDrafts } = resolveAbsorbedSubtaskDrafts(
+      profile,
+      taskId,
+      'recurring',
+      draft.absorbTaskIds,
+    );
+
+    const rawSubtaskDrafts = mergeSubtasksWithAbsorbedDrafts(
+      'subtasks' in draft,
+      draft.subtasks,
+      existing.subtasks,
+      absorbedDrafts,
+    );
 
     const nextCompletedTaskIds = { ...profile.dailyState.completedTaskIds };
     const nextTaskCounts = { ...profile.dailyState.taskCounts };
+
+    const nextSubtasks =
+      rawSubtaskDrafts !== undefined
+        ? materializeRecurringSubtasks(
+            rawSubtaskDrafts,
+            existing.subtasks,
+            nextCompletedTaskIds,
+            nextTaskCounts,
+          )
+        : existing.subtasks;
+
     if (existing.completionMode.type !== nextCompletionMode.type) {
       delete nextCompletedTaskIds[taskId];
       delete nextTaskCounts[taskId];
@@ -1846,6 +2016,12 @@ export function updateRecurringTask(
         delete nextCompletedTaskIds[prevSub.id];
         delete nextTaskCounts[prevSub.id];
       }
+    }
+
+    for (const absorbedId of absorbedIds) {
+      delete nextCompletedTaskIds[absorbedId];
+      delete nextTaskCounts[absorbedId];
+      absorbedTombstoneKeys.push(`${profile.id}:${absorbedId}`);
     }
 
     const { subtasks: _prevSubtasks, ...restExisting } = existing;
@@ -1884,7 +2060,9 @@ export function updateRecurringTask(
 
     return {
       ...profile,
-      tasks: profile.tasks.map((task) => (task.id === taskId ? updatedTask : task)),
+      tasks: profile.tasks
+        .filter((task) => !absorbedIds.has(task.id))
+        .map((task) => (task.id === taskId ? updatedTask : task)),
       dailyState: {
         ...profile.dailyState,
         completedTaskIds: nextCompletedTaskIds,
@@ -1893,6 +2071,14 @@ export function updateRecurringTask(
       updatedAt: nowIso,
     };
   });
+
+  if (absorbedTombstoneKeys.length === 0) {
+    return nextState;
+  }
+  return withUpdatedTombstones(
+    nextState,
+    recordTombstones(nextState.tombstones, 'tasks', absorbedTombstoneKeys, nowIso),
+  );
 }
 
 export function addLimitedTimeTask(
@@ -1991,17 +2177,36 @@ export function updateLimitedTimeTask(
   const nowIso = now.toISOString();
   const normalizedDeadline = new Date(Date.parse(draft.deadlineAt)).toISOString();
   const isExpired = Date.parse(normalizedDeadline) <= now.getTime();
+  const absorbedTombstoneKeys: string[] = [];
 
-  return updateActiveProfile(state, now, (profile) => {
+  const nextState = updateActiveProfile(state, now, (profile) => {
     const existing = profile.tasks.find((task) => task.id === taskId);
     if (!existing || existing.kind !== 'limited') {
       return profile;
     }
 
+    const { absorbedIds, absorbedDrafts } = resolveAbsorbedSubtaskDrafts(
+      profile,
+      taskId,
+      'limited',
+      draft.absorbTaskIds,
+    );
+
+    const rawSubtaskDrafts = mergeSubtasksWithAbsorbedDrafts(
+      'subtasks' in draft,
+      draft.subtasks,
+      existing.subtasks,
+      absorbedDrafts,
+    );
+
     const nextSubtasks =
-      'subtasks' in draft
-        ? normalizeLimitedTimeSubtasks(draft.subtasks, existing.subtasks)
+      rawSubtaskDrafts !== undefined
+        ? normalizeLimitedTimeSubtasks(rawSubtaskDrafts, existing.subtasks)
         : existing.subtasks;
+
+    for (const absorbedId of absorbedIds) {
+      absorbedTombstoneKeys.push(`${profile.id}:${absorbedId}`);
+    }
 
     const nextCompletionMode =
       draft.completionMode !== undefined
@@ -2094,10 +2299,20 @@ export function updateLimitedTimeTask(
 
     return {
       ...profile,
-      tasks: profile.tasks.map((task) => (task.id === taskId ? updatedTask : task)),
+      tasks: profile.tasks
+        .filter((task) => !absorbedIds.has(task.id))
+        .map((task) => (task.id === taskId ? updatedTask : task)),
       updatedAt: nowIso,
     };
   });
+
+  if (absorbedTombstoneKeys.length === 0) {
+    return nextState;
+  }
+  return withUpdatedTombstones(
+    nextState,
+    recordTombstones(nextState.tombstones, 'tasks', absorbedTombstoneKeys, nowIso),
+  );
 }
 
 export function deleteTask(

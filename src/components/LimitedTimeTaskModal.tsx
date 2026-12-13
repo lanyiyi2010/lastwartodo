@@ -44,10 +44,12 @@ import {
   TaskLucideGlyph,
 } from './TaskIconBadge';
 import {
+  type AbsorbableTaskOption,
   type SubtaskEditorDraft,
   SubtaskEditorSection,
+  createConvertedSubtaskEditorDraft,
+  resolveModalCompletionAndSubtasks,
   toSubtaskEditorDrafts,
-  validateAndNormalizeSubtaskDrafts,
 } from './SubtaskEditorSection';
 
 interface LimitedTimeTaskModalProps {
@@ -58,6 +60,8 @@ interface LimitedTimeTaskModalProps {
   now: Date;
   localTimeZone?: string;
   compressAvatar: AvatarCompressorFn;
+  currentTaskProgress?: { completed: boolean; counterValue: number };
+  absorbableTasks?: AbsorbableTaskOption[];
   onSubmit: (draft: LimitedTimeTaskDraft) => void;
   onClose: () => void;
 }
@@ -81,6 +85,8 @@ export function LimitedTimeTaskModal({
   now,
   localTimeZone,
   compressAvatar,
+  currentTaskProgress,
+  absorbableTasks,
   onSubmit,
   onClose,
 }: LimitedTimeTaskModalProps) {
@@ -93,6 +99,7 @@ export function LimitedTimeTaskModal({
   const [completionType, setCompletionType] = useState<'checkbox' | 'counter'>('checkbox');
   const [targetCountInput, setTargetCountInput] = useState('5');
   const [subtaskDrafts, setSubtaskDrafts] = useState<SubtaskEditorDraft[]>([]);
+  const [selectedAbsorbTaskIds, setSelectedAbsorbTaskIds] = useState<string[]>([]);
 
   // Expiration in Server Time (UTC-2)
   const [deadlineDate, setDeadlineDate] = useState('');
@@ -116,6 +123,7 @@ export function LimitedTimeTaskModal({
     setFormError(null);
     setUploadError(null);
     setUploadMeta(null);
+    setSelectedAbsorbTaskIds([]);
 
     if (mode === 'edit' && initialTask) {
       setTitle(initialTask.title);
@@ -265,36 +273,17 @@ export function LimitedTimeTaskModal({
       return;
     }
 
-    const hasSubtasks = subtaskDrafts.length > 0;
-    let completionMode: TaskCompletionMode;
-    let normalizedSubtasks: ReturnType<typeof validateAndNormalizeSubtaskDrafts> extends {
-      ok: true;
-      subtasks: infer T;
+    const resolved = resolveModalCompletionAndSubtasks(
+      subtaskDrafts,
+      selectedAbsorbTaskIds,
+      completionType,
+      targetCountInput,
+    );
+    if (!resolved.ok) {
+      setFormError(resolved.error);
+      return;
     }
-      ? T
-      : never;
-
-    if (hasSubtasks) {
-      const validation = validateAndNormalizeSubtaskDrafts(subtaskDrafts);
-      if (!validation.ok) {
-        setFormError(validation.error);
-        return;
-      }
-      normalizedSubtasks = validation.subtasks;
-      completionMode = { type: 'checkbox' };
-    } else {
-      normalizedSubtasks = [];
-      if (completionType === 'counter') {
-        const parsedTarget = Number.parseInt(targetCountInput, 10);
-        if (!Number.isInteger(parsedTarget) || parsedTarget < 1 || parsedTarget > 999) {
-          setFormError('计次任务目标次数必须为 1 ~ 999 之间的整数。');
-          return;
-        }
-        completionMode = { type: 'counter', targetCount: parsedTarget };
-      } else {
-        completionMode = { type: 'checkbox' };
-      }
-    }
+    const { completionMode, subtasks: normalizedSubtasks } = resolved;
 
     const deadlineIso = serverDateTimeToUtcIso(deadlineDate, deadlineTime);
     if (!deadlineIso) {
@@ -332,6 +321,9 @@ export function LimitedTimeTaskModal({
       icon,
       completionMode,
       subtasks: normalizedSubtasks,
+      ...(mode === 'edit' && selectedAbsorbTaskIds.length > 0
+        ? { absorbTaskIds: selectedAbsorbTaskIds }
+        : {}),
       deadlineAt: deadlineIso,
       ...(mode === 'create' ? { captureToTaskPool } : {}),
     });
@@ -545,7 +537,7 @@ export function LimitedTimeTaskModal({
                 <Hash className="h-3.5 w-3.5 text-[var(--accent-amber)]" aria-hidden="true" />
                 <span>完成方式</span>
               </span>
-              {subtaskDrafts.length === 0 && (
+              {subtaskDrafts.length === 0 && selectedAbsorbTaskIds.length === 0 && (
                 <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
                   <button
                     type="button"
@@ -575,9 +567,9 @@ export function LimitedTimeTaskModal({
               )}
             </div>
 
-            {subtaskDrafts.length > 0 ? (
+            {subtaskDrafts.length + selectedAbsorbTaskIds.length > 0 ? (
               <p className="mt-2 rounded-lg border border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)]/50 px-3 py-2 text-xs text-[var(--text-primary)]">
-                当前任务包含 {subtaskDrafts.length} 项子任务，主任务完成状态由全部子任务自动推导（已隐藏主任务独立完成方式）。
+                当前任务包含 {subtaskDrafts.length + selectedAbsorbTaskIds.length} 项子任务，主任务完成状态由全部子任务自动推导（已隐藏主任务独立完成方式）。
               </p>
             ) : (
               completionType === 'counter' && (
@@ -623,6 +615,30 @@ export function LimitedTimeTaskModal({
             subtasks={subtaskDrafts}
             onChange={setSubtaskDrafts}
             accent="amber"
+            canConvertCurrentTask={
+              mode === 'edit' &&
+              Boolean(initialTask) &&
+              !(initialTask?.subtasks && initialTask.subtasks.length > 0) &&
+              Boolean(currentTaskProgress) &&
+              subtaskDrafts.length === 0
+            }
+            onConvertCurrentTask={() => {
+              if (!initialTask || !currentTaskProgress) {
+                return;
+              }
+              setSubtaskDrafts([
+                createConvertedSubtaskEditorDraft(initialTask, currentTaskProgress),
+              ]);
+            }}
+            absorbableTasks={mode === 'edit' ? absorbableTasks : undefined}
+            selectedAbsorbTaskIds={selectedAbsorbTaskIds}
+            onToggleAbsorbTask={(taskId) =>
+              setSelectedAbsorbTaskIds((prev) =>
+                prev.includes(taskId)
+                  ? prev.filter((id) => id !== taskId)
+                  : [...prev, taskId],
+              )
+            }
           />
 
           {/* Icon Picker */}

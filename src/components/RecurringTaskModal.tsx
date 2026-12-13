@@ -62,10 +62,12 @@ import {
   TaskLucideGlyph,
 } from './TaskIconBadge';
 import {
+  type AbsorbableTaskOption,
   type SubtaskEditorDraft,
   SubtaskEditorSection,
+  createConvertedSubtaskEditorDraft,
+  resolveModalCompletionAndSubtasks,
   toSubtaskEditorDrafts,
-  validateAndNormalizeSubtaskDrafts,
 } from './SubtaskEditorSection';
 
 interface RecurringTaskModalProps {
@@ -78,6 +80,8 @@ interface RecurringTaskModalProps {
   localTimeZone?: string;
   cycleAnchorWeekStart: GameDay;
   compressAvatar: AvatarCompressorFn;
+  currentTaskProgress?: { completed: boolean; counterValue: number };
+  absorbableTasks?: AbsorbableTaskOption[];
   onSubmit: (draft: RecurringTaskDraft) => void;
   onTogglePause?: () => void;
   onClose: () => void;
@@ -100,6 +104,8 @@ export function RecurringTaskModal({
   localTimeZone,
   cycleAnchorWeekStart,
   compressAvatar,
+  currentTaskProgress,
+  absorbableTasks,
   onSubmit,
   onTogglePause,
   onClose,
@@ -113,6 +119,7 @@ export function RecurringTaskModal({
   const [completionType, setCompletionType] = useState<'checkbox' | 'counter'>('checkbox');
   const [targetCountInput, setTargetCountInput] = useState('5');
   const [subtaskDrafts, setSubtaskDrafts] = useState<SubtaskEditorDraft[]>([]);
+  const [selectedAbsorbTaskIds, setSelectedAbsorbTaskIds] = useState<string[]>([]);
 
   // Recurrence rule state
   const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>('daily');
@@ -156,6 +163,7 @@ export function RecurringTaskModal({
     setFormError(null);
     setUploadError(null);
     setUploadMeta(null);
+    setSelectedAbsorbTaskIds([]);
 
     if (mode === 'edit' && initialTask) {
       setTitle(initialTask.title);
@@ -526,36 +534,17 @@ export function RecurringTaskModal({
       return;
     }
 
-    const hasSubtasks = subtaskDrafts.length > 0;
-    let completionMode: TaskCompletionMode;
-    let normalizedSubtasks: ReturnType<typeof validateAndNormalizeSubtaskDrafts> extends {
-      ok: true;
-      subtasks: infer T;
+    const resolved = resolveModalCompletionAndSubtasks(
+      subtaskDrafts,
+      selectedAbsorbTaskIds,
+      completionType,
+      targetCountInput,
+    );
+    if (!resolved.ok) {
+      setFormError(resolved.error);
+      return;
     }
-      ? T
-      : never;
-
-    if (hasSubtasks) {
-      const validation = validateAndNormalizeSubtaskDrafts(subtaskDrafts);
-      if (!validation.ok) {
-        setFormError(validation.error);
-        return;
-      }
-      normalizedSubtasks = validation.subtasks;
-      completionMode = { type: 'checkbox' };
-    } else {
-      normalizedSubtasks = [];
-      if (completionType === 'counter') {
-        const parsedTarget = Number.parseInt(targetCountInput, 10);
-        if (!Number.isInteger(parsedTarget) || parsedTarget < 1 || parsedTarget > 999) {
-          setFormError('计次任务目标次数必须为 1 ~ 999 之间的整数。');
-          return;
-        }
-        completionMode = { type: 'counter', targetCount: parsedTarget };
-      } else {
-        completionMode = { type: 'checkbox' };
-      }
-    }
+    const { completionMode, subtasks: normalizedSubtasks } = resolved;
 
     // Validate recurrence rule
     let recurrence: RecurrenceRule;
@@ -673,6 +662,9 @@ export function RecurringTaskModal({
       icon,
       completionMode,
       subtasks: normalizedSubtasks,
+      ...(mode === 'edit' && selectedAbsorbTaskIds.length > 0
+        ? { absorbTaskIds: selectedAbsorbTaskIds }
+        : {}),
       recurrence,
       timeWindow,
       effectiveRange,
@@ -712,8 +704,8 @@ export function RecurringTaskModal({
               </h2>
               <p className="truncate text-xs text-[var(--text-muted)]">
                 周期预览：{formatRecurrenceSummary(previewRecurrence)}
-                {subtaskDrafts.length > 0
-                  ? ` · 含 ${subtaskDrafts.length} 项子任务`
+                {subtaskDrafts.length + selectedAbsorbTaskIds.length > 0
+                  ? ` · 含 ${subtaskDrafts.length + selectedAbsorbTaskIds.length} 项子任务`
                   : completionType === 'counter'
                     ? ` · 计次目标 ${targetCountInput || '?'} 次`
                     : ' · 勾选完成'}
@@ -808,7 +800,7 @@ export function RecurringTaskModal({
                 <Hash className="h-3.5 w-3.5 text-[var(--accent-cyan)]" aria-hidden="true" />
                 <span>完成方式</span>
               </span>
-              {subtaskDrafts.length === 0 && (
+              {subtaskDrafts.length === 0 && selectedAbsorbTaskIds.length === 0 && (
                 <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
                   <button
                     type="button"
@@ -838,9 +830,9 @@ export function RecurringTaskModal({
               )}
             </div>
 
-            {subtaskDrafts.length > 0 ? (
+            {subtaskDrafts.length + selectedAbsorbTaskIds.length > 0 ? (
               <p className="mt-2 rounded-lg border border-[var(--border-accent)]/40 bg-[var(--accent-cyan-soft)]/50 px-3 py-2 text-xs text-[var(--text-primary)]">
-                当前任务包含 {subtaskDrafts.length} 项子任务，主任务完成状态由全部子任务自动推导（已隐藏主任务独立完成方式）。
+                当前任务包含 {subtaskDrafts.length + selectedAbsorbTaskIds.length} 项子任务，主任务完成状态由全部子任务自动推导（已隐藏主任务独立完成方式）。
               </p>
             ) : (
               completionType === 'counter' && (
@@ -886,6 +878,30 @@ export function RecurringTaskModal({
             subtasks={subtaskDrafts}
             onChange={setSubtaskDrafts}
             accent="cyan"
+            canConvertCurrentTask={
+              mode === 'edit' &&
+              Boolean(initialTask) &&
+              !(initialTask?.subtasks && initialTask.subtasks.length > 0) &&
+              Boolean(currentTaskProgress) &&
+              subtaskDrafts.length === 0
+            }
+            onConvertCurrentTask={() => {
+              if (!initialTask || !currentTaskProgress) {
+                return;
+              }
+              setSubtaskDrafts([
+                createConvertedSubtaskEditorDraft(initialTask, currentTaskProgress),
+              ]);
+            }}
+            absorbableTasks={mode === 'edit' ? absorbableTasks : undefined}
+            selectedAbsorbTaskIds={selectedAbsorbTaskIds}
+            onToggleAbsorbTask={(taskId) =>
+              setSelectedAbsorbTaskIds((prev) =>
+                prev.includes(taskId)
+                  ? prev.filter((id) => id !== taskId)
+                  : [...prev, taskId],
+              )
+            }
           />
 
           {/* Recurrence Rule */}
