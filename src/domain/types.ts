@@ -107,12 +107,31 @@ export interface ProfileDraft {
   avatar: ProfileAvatar;
 }
 
+export interface RecurringSubtask {
+  id: string;
+  title: string;
+  notes?: string;
+  completionMode: TaskCompletionMode;
+}
+
+export interface SubtaskDraft {
+  id?: string;
+  title: string;
+  notes?: string;
+  completionMode: TaskCompletionMode;
+  seedProgress?: {
+    completed?: boolean;
+    counterValue?: number;
+  };
+}
+
 export interface RecurringTaskDraft {
   title: string;
   notes?: string;
   category?: TaskCategoryId;
   icon?: TaskIcon;
   completionMode?: TaskCompletionMode;
+  subtasks?: SubtaskDraft[];
   recurrence?: RecurrenceRule;
   timeWindow?: DailyTimeWindow;
   effectiveRange?: EffectiveDateRange;
@@ -129,6 +148,7 @@ export interface RecurringTask {
   category: TaskCategoryId;
   icon: TaskIcon;
   completionMode: TaskCompletionMode;
+  subtasks?: RecurringSubtask[];
   recurrence: RecurrenceRule;
   timeWindow?: DailyTimeWindow;
   effectiveRange?: EffectiveDateRange;

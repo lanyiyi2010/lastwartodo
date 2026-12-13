@@ -64,12 +64,14 @@ import type {
   ProfilePreferences,
   ProfileTask,
   RecurrenceRule,
+  RecurringSubtask,
   RecurringTask,
   RecurringTaskDraft,
   ScopedServerRecord,
   ServerManualCalibration,
   ServerSeasonStart,
   ShinyDayOffset,
+  SubtaskDraft,
   SyncTombstones,
   TaskCompletionMode,
   TaskPoolItem,
@@ -96,6 +98,13 @@ function createId(prefix: string): string {
     return `${prefix}-${crypto.randomUUID()}`;
   }
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function createSubtaskId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `sub_${crypto.randomUUID()}`;
+  }
+  return `sub_${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function clampResetOffsetMinutes(minutes: number): number {
@@ -249,6 +258,40 @@ export function sanitizeCompletionMode(raw: unknown): TaskCompletionMode {
     typeof raw.targetCount === 'number' ? raw.targetCount : DEFAULT_COUNTER_TARGET,
   );
   return { type: 'counter', targetCount };
+}
+
+function normalizeRecurringSubtasks(raw: unknown): RecurringSubtask[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const seenIds = new Set<string>();
+  const result: RecurringSubtask[] = [];
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.title !== 'string') {
+      continue;
+    }
+    const title = item.title.trim();
+    if (!title) {
+      continue;
+    }
+    const rawId = typeof item.id === 'string' ? item.id.trim() : '';
+    let id = rawId && !seenIds.has(rawId) ? rawId : createSubtaskId();
+    while (seenIds.has(id)) {
+      id = createSubtaskId();
+    }
+    seenIds.add(id);
+
+    const notes =
+      typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim() : undefined;
+
+    result.push({
+      id,
+      title,
+      ...(notes ? { notes } : {}),
+      completionMode: sanitizeCompletionMode(item.completionMode),
+    });
+  }
+  return result.length > 0 ? result : undefined;
 }
 
 export function sanitizeTimeWindow(raw: unknown): DailyTimeWindow | undefined {
@@ -724,6 +767,8 @@ function sanitizeTask(
     };
   }
 
+  const recurringSubtasks = normalizeRecurringSubtasks(raw.subtasks);
+
   return {
     id: raw.id,
     kind: 'recurring',
@@ -732,6 +777,7 @@ function sanitizeTask(
     category: sanitizeTaskCategory(raw.category),
     icon: sanitizeTaskIcon(raw.icon),
     completionMode: sanitizeCompletionMode(raw.completionMode),
+    ...(recurringSubtasks ? { subtasks: recurringSubtasks } : {}),
     recurrence: sanitizeRecurrenceRule(raw.recurrence, fallbackGameDay),
     timeWindow: sanitizeTimeWindow(raw.timeWindow),
     effectiveRange: sanitizeEffectiveRange(raw.effectiveRange),
@@ -1199,6 +1245,43 @@ export function getActiveProfile(state: AppState): Profile {
   );
 }
 
+export function getSubtaskCounterValue(
+  subtask: Pick<RecurringSubtask, 'id' | 'completionMode'>,
+  dailyState: DailyState,
+): number {
+  if (subtask.completionMode.type !== 'counter') {
+    return 0;
+  }
+  const value = dailyState.taskCounts[subtask.id] ?? 0;
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+
+export function isSubtaskCompleted(
+  subtask: Pick<RecurringSubtask, 'id' | 'completionMode'>,
+  dailyState: DailyState,
+): boolean {
+  if (subtask.completionMode.type === 'counter') {
+    return getSubtaskCounterValue(subtask, dailyState) >= subtask.completionMode.targetCount;
+  }
+  return dailyState.completedTaskIds[subtask.id] === true;
+}
+
+export function getTaskSubtaskProgress(
+  task: Pick<ProfileTask, 'kind'> & { subtasks?: readonly RecurringSubtask[] },
+  dailyState: DailyState,
+): { completed: number; total: number } | null {
+  if (task.kind !== 'recurring' || !task.subtasks || task.subtasks.length === 0) {
+    return null;
+  }
+  let completed = 0;
+  for (const sub of task.subtasks) {
+    if (isSubtaskCompleted(sub, dailyState)) {
+      completed += 1;
+    }
+  }
+  return { completed, total: task.subtasks.length };
+}
+
 export function getTaskCounterValue(
   task: Pick<ProfileTask, 'id' | 'kind' | 'completionMode'> & {
     counterValue?: number;
@@ -1220,6 +1303,7 @@ export function isTaskCompleted(
   task: Pick<ProfileTask, 'id' | 'kind' | 'completionMode'> & {
     counterValue?: number;
     completedAt?: string;
+    subtasks?: readonly RecurringSubtask[];
   },
   dailyState: DailyState,
 ): boolean {
@@ -1231,6 +1315,9 @@ export function isTaskCompleted(
       return getTaskCounterValue(task, dailyState) >= task.completionMode.targetCount;
     }
     return false;
+  }
+  if (task.subtasks && task.subtasks.length > 0) {
+    return task.subtasks.every((sub) => isSubtaskCompleted(sub, dailyState));
   }
   if (task.completionMode.type === 'counter') {
     return getTaskCounterValue(task, dailyState) >= task.completionMode.targetCount;
@@ -1536,6 +1623,7 @@ export function addRecurringTask(
   let capturedTask: RecurringTask | null = null;
 
   const nextState = updateActiveProfile(state, now, (profile) => {
+    const subtasks = normalizeRecurringSubtasks(draft.subtasks);
     const newTask: RecurringTask = {
       id: createId('task'),
       kind: 'recurring',
@@ -1548,6 +1636,7 @@ export function addRecurringTask(
       completionMode: draft.completionMode
         ? sanitizeCompletionMode(draft.completionMode)
         : { type: 'checkbox' },
+      ...(subtasks ? { subtasks } : {}),
       recurrence: draft.recurrence
         ? sanitizeRecurrenceRule(draft.recurrence, profile.dailyState.gameDay)
         : { type: 'daily' },
@@ -1615,6 +1704,11 @@ export function updateRecurringTask(
         ? sanitizeCompletionMode(draft.completionMode)
         : existing.completionMode;
 
+    const nextSubtasks =
+      'subtasks' in draft
+        ? normalizeRecurringSubtasks(draft.subtasks)
+        : existing.subtasks;
+
     const nextCompletedTaskIds = { ...profile.dailyState.completedTaskIds };
     const nextTaskCounts = { ...profile.dailyState.taskCounts };
     if (existing.completionMode.type !== nextCompletionMode.type) {
@@ -1622,8 +1716,23 @@ export function updateRecurringTask(
       delete nextTaskCounts[taskId];
     }
 
+    if (nextSubtasks && nextSubtasks.length > 0) {
+      delete nextCompletedTaskIds[taskId];
+      delete nextTaskCounts[taskId];
+    }
+
+    const nextSubtaskById = new Map((nextSubtasks ?? []).map((sub) => [sub.id, sub]));
+    for (const prevSub of existing.subtasks ?? []) {
+      const surviving = nextSubtaskById.get(prevSub.id);
+      if (!surviving || surviving.completionMode.type !== prevSub.completionMode.type) {
+        delete nextCompletedTaskIds[prevSub.id];
+        delete nextTaskCounts[prevSub.id];
+      }
+    }
+
+    const { subtasks: _prevSubtasks, ...restExisting } = existing;
     const updatedTask: RecurringTask = {
-      ...existing,
+      ...restExisting,
       title,
       notes:
         'notes' in draft
@@ -1638,6 +1747,7 @@ export function updateRecurringTask(
       icon:
         draft.icon !== undefined ? sanitizeTaskIcon(draft.icon) : existing.icon,
       completionMode: nextCompletionMode,
+      ...(nextSubtasks ? { subtasks: nextSubtasks } : {}),
       recurrence:
         draft.recurrence !== undefined
           ? sanitizeRecurrenceRule(draft.recurrence, profile.dailyState.gameDay)
@@ -1831,7 +1941,8 @@ export function deleteTask(
   let deletedKey: string | null = null;
 
   const nextState = updateActiveProfile(state, now, (profile) => {
-    if (!profile.tasks.some((task) => task.id === taskId)) {
+    const target = profile.tasks.find((task) => task.id === taskId);
+    if (!target) {
       return profile;
     }
     deletedKey = `${profile.id}:${taskId}`;
@@ -1839,6 +1950,12 @@ export function deleteTask(
     delete nextCompleted[taskId];
     const nextCounts = { ...profile.dailyState.taskCounts };
     delete nextCounts[taskId];
+    if (target.kind === 'recurring' && target.subtasks) {
+      for (const sub of target.subtasks) {
+        delete nextCompleted[sub.id];
+        delete nextCounts[sub.id];
+      }
+    }
 
     return {
       ...profile,
@@ -2093,6 +2210,39 @@ export function toggleTaskCompletion(
       };
     }
 
+    if (task.subtasks && task.subtasks.length > 0) {
+      const allCompleted = task.subtasks.every((sub) =>
+        isSubtaskCompleted(sub, profile.dailyState),
+      );
+      const nextCompleted = { ...profile.dailyState.completedTaskIds };
+      const nextCounts = { ...profile.dailyState.taskCounts };
+      delete nextCompleted[taskId];
+      delete nextCounts[taskId];
+
+      for (const sub of task.subtasks) {
+        if (allCompleted) {
+          delete nextCompleted[sub.id];
+          delete nextCounts[sub.id];
+        } else if (sub.completionMode.type === 'counter') {
+          nextCounts[sub.id] = sub.completionMode.targetCount;
+          delete nextCompleted[sub.id];
+        } else {
+          nextCompleted[sub.id] = true;
+          delete nextCounts[sub.id];
+        }
+      }
+
+      return {
+        ...profile,
+        dailyState: {
+          ...profile.dailyState,
+          completedTaskIds: nextCompleted,
+          taskCounts: nextCounts,
+        },
+        updatedAt: nowIso,
+      };
+    }
+
     if (task.completionMode.type === 'counter') {
       const current = getTaskCounterValue(task, profile.dailyState);
       const nextCounts = { ...profile.dailyState.taskCounts };
@@ -2193,6 +2343,104 @@ export function completeAllCounterTask(
   now: Date,
 ): AppState {
   return toggleTaskCompletion(state, taskId, now);
+}
+
+export function toggleSubtaskCompletion(
+  state: AppState,
+  taskId: string,
+  subtaskId: string,
+  now: Date,
+): AppState {
+  const nowIso = now.toISOString();
+
+  return updateActiveProfile(state, now, (profile) => {
+    const task = profile.tasks.find((item) => item.id === taskId);
+    if (!task || task.kind !== 'recurring' || !task.subtasks || task.subtasks.length === 0) {
+      return profile;
+    }
+    const subtask = task.subtasks.find((item) => item.id === subtaskId);
+    if (!subtask) {
+      return profile;
+    }
+
+    const nextCompleted = { ...profile.dailyState.completedTaskIds };
+    const nextCounts = { ...profile.dailyState.taskCounts };
+    delete nextCompleted[taskId];
+    delete nextCounts[taskId];
+
+    if (subtask.completionMode.type === 'counter') {
+      const current = getSubtaskCounterValue(subtask, profile.dailyState);
+      if (current >= subtask.completionMode.targetCount) {
+        delete nextCounts[subtask.id];
+      } else {
+        nextCounts[subtask.id] = subtask.completionMode.targetCount;
+      }
+      delete nextCompleted[subtask.id];
+    } else {
+      if (nextCompleted[subtask.id]) {
+        delete nextCompleted[subtask.id];
+      } else {
+        nextCompleted[subtask.id] = true;
+      }
+      delete nextCounts[subtask.id];
+    }
+
+    return {
+      ...profile,
+      dailyState: {
+        ...profile.dailyState,
+        completedTaskIds: nextCompleted,
+        taskCounts: nextCounts,
+      },
+      updatedAt: nowIso,
+    };
+  });
+}
+
+export function adjustSubtaskCounter(
+  state: AppState,
+  taskId: string,
+  subtaskId: string,
+  delta: number,
+  now: Date,
+): AppState {
+  const nowIso = now.toISOString();
+
+  return updateActiveProfile(state, now, (profile) => {
+    const task = profile.tasks.find((item) => item.id === taskId);
+    if (!task || task.kind !== 'recurring' || !task.subtasks || task.subtasks.length === 0) {
+      return profile;
+    }
+    const subtask = task.subtasks.find((item) => item.id === subtaskId);
+    if (!subtask || subtask.completionMode.type !== 'counter') {
+      return profile;
+    }
+
+    const current = getSubtaskCounterValue(subtask, profile.dailyState);
+    const target = subtask.completionMode.targetCount;
+    const upperBound = Math.max(current, target);
+    const nextValue = Math.max(0, Math.min(upperBound, current + Math.trunc(delta)));
+
+    const nextCounts = { ...profile.dailyState.taskCounts };
+    if (nextValue === 0) {
+      delete nextCounts[subtask.id];
+    } else {
+      nextCounts[subtask.id] = nextValue;
+    }
+
+    const nextCompleted = { ...profile.dailyState.completedTaskIds };
+    delete nextCompleted[taskId];
+
+    return {
+      ...profile,
+      dailyState: {
+        ...profile.dailyState,
+        completedTaskIds: nextCompleted,
+        taskCounts: nextCounts,
+      },
+      updatedAt: nowIso,
+    };
+  });
 }
 
 export function addGoal(
@@ -2475,6 +2723,20 @@ export function partitionProfileTasks(
   };
 }
 
+function countTaskProgressUnits(
+  task: ProfileTask,
+  dailyState: DailyState,
+): { completed: number; total: number } {
+  const subtaskProgress = getTaskSubtaskProgress(task, dailyState);
+  if (subtaskProgress) {
+    return subtaskProgress;
+  }
+  return {
+    completed: isTaskCompleted(task, dailyState) ? 1 : 0,
+    total: 1,
+  };
+}
+
 export function calculateDailyProgress(
   profile: Profile,
   context: DailyEvaluationContext = {},
@@ -2483,28 +2745,35 @@ export function calculateDailyProgress(
   const { activeLimited, activeRecurring, archivedLimited } =
     partitionProfileTasks(profile, context);
 
-  const completedLimitedInActive = activeLimited.filter((task) =>
-    isTaskCompleted(task, profile.dailyState),
-  );
-
   const completedLimitedArchivedToday = archivedLimited.filter(
     (task) =>
       task.archiveReason === 'completed' && task.completedGameDay === gameDay,
   );
 
-  const total =
-    activeLimited.length + completedLimitedArchivedToday.length + activeRecurring.length;
+  let total = 0;
+  let completed = 0;
+
+  for (const task of activeLimited) {
+    const units = countTaskProgressUnits(task, profile.dailyState);
+    total += units.total;
+    completed += units.completed;
+  }
+
+  for (const task of completedLimitedArchivedToday) {
+    const units = countTaskProgressUnits(task, profile.dailyState);
+    total += units.total;
+    completed += units.completed;
+  }
+
+  for (const task of activeRecurring) {
+    const units = countTaskProgressUnits(task, profile.dailyState);
+    total += units.total;
+    completed += units.completed;
+  }
+
   if (total === 0) {
     return { completed: 0, total: 0, percentage: 0 };
   }
-
-  const completedRecurring = activeRecurring.filter((task) =>
-    isTaskCompleted(task, profile.dailyState),
-  ).length;
-  const completed =
-    completedRecurring +
-    completedLimitedInActive.length +
-    completedLimitedArchivedToday.length;
 
   return {
     completed,

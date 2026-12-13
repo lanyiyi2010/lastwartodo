@@ -61,6 +61,12 @@ import {
   TaskIconBadge,
   TaskLucideGlyph,
 } from './TaskIconBadge';
+import {
+  type SubtaskEditorDraft,
+  SubtaskEditorSection,
+  toSubtaskEditorDrafts,
+  validateAndNormalizeSubtaskDrafts,
+} from './SubtaskEditorSection';
 
 interface RecurringTaskModalProps {
   open: boolean;
@@ -106,6 +112,7 @@ export function RecurringTaskModal({
   // Completion mode
   const [completionType, setCompletionType] = useState<'checkbox' | 'counter'>('checkbox');
   const [targetCountInput, setTargetCountInput] = useState('5');
+  const [subtaskDrafts, setSubtaskDrafts] = useState<SubtaskEditorDraft[]>([]);
 
   // Recurrence rule state
   const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>('daily');
@@ -162,6 +169,7 @@ export function RecurringTaskModal({
         setCompletionType('checkbox');
         setTargetCountInput('5');
       }
+      setSubtaskDrafts(toSubtaskEditorDrafts(initialTask.subtasks));
 
       setRecurrenceType(initialTask.recurrence.type);
       setWeekdays(
@@ -279,6 +287,7 @@ export function RecurringTaskModal({
       setCategory(DEFAULT_TASK_CATEGORY);
       setCompletionType('checkbox');
       setTargetCountInput('5');
+      setSubtaskDrafts([]);
       setRecurrenceType('daily');
       setWeekdays([1, 2, 3, 4, 5, 6]);
       setIntervalDaysInput('2');
@@ -517,16 +526,35 @@ export function RecurringTaskModal({
       return;
     }
 
+    const hasSubtasks = subtaskDrafts.length > 0;
     let completionMode: TaskCompletionMode;
-    if (completionType === 'counter') {
-      const parsedTarget = Number.parseInt(targetCountInput, 10);
-      if (!Number.isInteger(parsedTarget) || parsedTarget < 1 || parsedTarget > 999) {
-        setFormError('计次任务目标次数必须为 1 ~ 999 之间的整数。');
+    let normalizedSubtasks: ReturnType<typeof validateAndNormalizeSubtaskDrafts> extends {
+      ok: true;
+      subtasks: infer T;
+    }
+      ? T
+      : never;
+
+    if (hasSubtasks) {
+      const validation = validateAndNormalizeSubtaskDrafts(subtaskDrafts);
+      if (!validation.ok) {
+        setFormError(validation.error);
         return;
       }
-      completionMode = { type: 'counter', targetCount: parsedTarget };
-    } else {
+      normalizedSubtasks = validation.subtasks;
       completionMode = { type: 'checkbox' };
+    } else {
+      normalizedSubtasks = [];
+      if (completionType === 'counter') {
+        const parsedTarget = Number.parseInt(targetCountInput, 10);
+        if (!Number.isInteger(parsedTarget) || parsedTarget < 1 || parsedTarget > 999) {
+          setFormError('计次任务目标次数必须为 1 ~ 999 之间的整数。');
+          return;
+        }
+        completionMode = { type: 'counter', targetCount: parsedTarget };
+      } else {
+        completionMode = { type: 'checkbox' };
+      }
     }
 
     // Validate recurrence rule
@@ -644,6 +672,7 @@ export function RecurringTaskModal({
       category,
       icon,
       completionMode,
+      subtasks: normalizedSubtasks,
       recurrence,
       timeWindow,
       effectiveRange,
@@ -683,9 +712,11 @@ export function RecurringTaskModal({
               </h2>
               <p className="truncate text-xs text-[var(--text-muted)]">
                 周期预览：{formatRecurrenceSummary(previewRecurrence)}
-                {completionType === 'counter'
-                  ? ` · 计次目标 ${targetCountInput || '?'} 次`
-                  : ' · 勾选完成'}
+                {subtaskDrafts.length > 0
+                  ? ` · 含 ${subtaskDrafts.length} 项子任务`
+                  : completionType === 'counter'
+                    ? ` · 计次目标 ${targetCountInput || '?'} 次`
+                    : ' · 勾选完成'}
               </p>
             </div>
           </div>
@@ -770,77 +801,92 @@ export function RecurringTaskModal({
             </div>
           </div>
 
-          {/* Completion Mode (Checkbox vs Counter Task) */}
+          {/* Completion Mode (Checkbox vs Counter Task) — hidden when Subtasks exist */}
           <div className="tactical-card-elevated rounded-xl p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
                 <Hash className="h-3.5 w-3.5 text-[var(--accent-cyan)]" aria-hidden="true" />
                 <span>完成方式</span>
               </span>
-              <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
-                <button
-                  type="button"
-                  aria-pressed={completionType === 'checkbox'}
-                  onClick={() => setCompletionType('checkbox')}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                    completionType === 'checkbox'
-                      ? 'bg-[var(--accent-cyan)] font-semibold text-slate-950'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  勾选模式
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={completionType === 'counter'}
-                  onClick={() => setCompletionType('counter')}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                    completionType === 'counter'
-                      ? 'bg-[var(--accent-cyan)] font-semibold text-slate-950'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  计次模式
-                </button>
-              </div>
+              {subtaskDrafts.length === 0 && (
+                <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
+                  <button
+                    type="button"
+                    aria-pressed={completionType === 'checkbox'}
+                    onClick={() => setCompletionType('checkbox')}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                      completionType === 'checkbox'
+                        ? 'bg-[var(--accent-cyan)] font-semibold text-slate-950'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    勾选模式
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={completionType === 'counter'}
+                    onClick={() => setCompletionType('counter')}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                      completionType === 'counter'
+                        ? 'bg-[var(--accent-cyan)] font-semibold text-slate-950'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    计次模式
+                  </button>
+                </div>
+              )}
             </div>
 
-            {completionType === 'counter' && (
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                <label
-                  htmlFor="task-counter-target"
-                  className="text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  目标次数
-                </label>
-                <input
-                  id="task-counter-target"
-                  type="number"
-                  min={1}
-                  max={999}
-                  value={targetCountInput}
-                  onChange={(event) => setTargetCountInput(event.target.value)}
-                  className="w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-cyan)] focus:outline-none"
-                />
-                <div className="flex items-center gap-1.5">
-                  {[2, 4, 5, 10].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setTargetCountInput(String(preset))}
-                      className={`rounded-md border px-2 py-1 font-mono text-xs transition ${
-                        targetCountInput === String(preset)
-                          ? 'border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {preset}/{preset}
-                    </button>
-                  ))}
+            {subtaskDrafts.length > 0 ? (
+              <p className="mt-2 rounded-lg border border-[var(--border-accent)]/40 bg-[var(--accent-cyan-soft)]/50 px-3 py-2 text-xs text-[var(--text-primary)]">
+                当前任务包含 {subtaskDrafts.length} 项子任务，主任务完成状态由全部子任务自动推导（已隐藏主任务独立完成方式）。
+              </p>
+            ) : (
+              completionType === 'counter' && (
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <label
+                    htmlFor="task-counter-target"
+                    className="text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    目标次数
+                  </label>
+                  <input
+                    id="task-counter-target"
+                    type="number"
+                    min={1}
+                    max={999}
+                    value={targetCountInput}
+                    onChange={(event) => setTargetCountInput(event.target.value)}
+                    className="w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-cyan)] focus:outline-none"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    {[2, 4, 5, 10].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setTargetCountInput(String(preset))}
+                        className={`rounded-md border px-2 py-1 font-mono text-xs transition ${
+                          targetCountInput === String(preset)
+                            ? 'border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {preset}/{preset}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )
             )}
           </div>
+
+          {/* Subtasks Editor */}
+          <SubtaskEditorSection
+            subtasks={subtaskDrafts}
+            onChange={setSubtaskDrafts}
+            accent="cyan"
+          />
 
           {/* Recurrence Rule */}
           <div className="tactical-card-elevated space-y-3 rounded-xl p-3.5">

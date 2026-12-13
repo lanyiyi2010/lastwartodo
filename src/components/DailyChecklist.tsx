@@ -32,7 +32,10 @@ import {
   formatRecurrenceSummary,
 } from '../domain/schedule';
 import {
+  getSubtaskCounterValue,
   getTaskCounterValue,
+  getTaskSubtaskProgress,
+  isSubtaskCompleted,
   isTaskCompleted,
   partitionProfileTasks,
 } from '../domain/store';
@@ -66,6 +69,8 @@ interface DailyChecklistProps {
   onToggleTask: (taskId: string) => void;
   onAdjustCounter: (taskId: string, delta: number) => void;
   onCompleteAllCounter: (taskId: string) => void;
+  onToggleSubtask: (taskId: string, subtaskId: string) => void;
+  onAdjustSubtaskCounter: (taskId: string, subtaskId: string, delta: number) => void;
   onTogglePause: (taskId: string) => void;
   onReorderTask: (sourceTaskId: string, targetTaskId: string) => void;
   onRestoreLimitedTask: (taskId: string) => void;
@@ -146,6 +151,8 @@ export function DailyChecklist({
   onToggleTask,
   onAdjustCounter,
   onCompleteAllCounter,
+  onToggleSubtask,
+  onAdjustSubtaskCounter,
   onTogglePause,
   onReorderTask,
   onRestoreLimitedTask,
@@ -160,6 +167,23 @@ export function DailyChecklist({
   const [pausedExpanded, setPausedExpanded] = useState(true);
   const [unscheduledExpanded, setUnscheduledExpanded] = useState(false);
   const [actionSheetTaskId, setActionSheetTaskId] = useState<string | null>(null);
+  const [subtaskExpandedOverrides, setSubtaskExpandedOverrides] = useState<
+    Record<string, boolean>
+  >({});
+
+  const toggleSubtasksExpanded = (taskId: string, currentExpanded: boolean) => {
+    setSubtaskExpandedOverrides((prev) => ({
+      ...prev,
+      [taskId]: !currentExpanded,
+    }));
+  };
+
+  const renderInactiveSubtaskBadge = (task: RecurringTask) =>
+    task.subtasks && task.subtasks.length > 0 ? (
+      <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+        含 {task.subtasks.length} 项子任务
+      </span>
+    ) : null;
 
   const actionSheetTask = useMemo(
     () =>
@@ -199,6 +223,46 @@ export function DailyChecklist({
     () => [...activeLimited, ...activeRecurring],
     [activeLimited, activeRecurring],
   );
+
+  const completedActiveSig = useMemo(
+    () =>
+      orderedActiveTasks
+        .filter((task) => isTaskCompleted(task, profile.dailyState))
+        .map((task) => task.id)
+        .sort()
+        .join(','),
+    [orderedActiveTasks, profile.dailyState],
+  );
+  const [trackedCompletedSig, setTrackedCompletedSig] = useState(completedActiveSig);
+  if (trackedCompletedSig !== completedActiveSig) {
+    const prevSet = new Set(trackedCompletedSig ? trackedCompletedSig.split(',') : []);
+    const nextSet = new Set(completedActiveSig ? completedActiveSig.split(',') : []);
+    const transitionedIds: string[] = [];
+    for (const id of prevSet) {
+      if (!nextSet.has(id)) {
+        transitionedIds.push(id);
+      }
+    }
+    for (const id of nextSet) {
+      if (!prevSet.has(id)) {
+        transitionedIds.push(id);
+      }
+    }
+    setTrackedCompletedSig(completedActiveSig);
+    if (transitionedIds.length > 0) {
+      setSubtaskExpandedOverrides((prev) => {
+        let mutated = false;
+        const next = { ...prev };
+        for (const id of transitionedIds) {
+          if (id in next) {
+            delete next[id];
+            mutated = true;
+          }
+        }
+        return mutated ? next : prev;
+      });
+    }
+  }
 
   const categoryCounts = useMemo(() => {
     const counts: Partial<Record<TaskCategoryId, number>> = {};
@@ -307,12 +371,17 @@ export function DailyChecklist({
       task.kind === 'limited'
         ? evaluateLimitedDeadline(task.deadlineAt, now, { localTimeZone })
         : null;
-    const isCounter = task.completionMode.type === 'counter';
+    const subtaskProgress = getTaskSubtaskProgress(task, profile.dailyState);
+    const hasSubtasks = subtaskProgress !== null;
+    const subtasksExpanded = hasSubtasks
+      ? (subtaskExpandedOverrides[task.id] ?? !completed)
+      : false;
+    const isCounter = !hasSubtasks && task.completionMode.type === 'counter';
     const counterValue = isCounter
       ? getTaskCounterValue(task, profile.dailyState)
       : 0;
     const counterTarget =
-      task.completionMode.type === 'counter'
+      isCounter && task.completionMode.type === 'counter'
         ? task.completionMode.targetCount
         : 1;
     const counterPct = isCounter
@@ -382,13 +451,17 @@ export function DailyChecklist({
                 }
                 aria-label={task.title}
                 title={
-                  isCounter
+                  hasSubtasks
                     ? completed
-                      ? `取消勾选以重置 ${task.title} 计数`
-                      : `勾选以一键填满 ${task.title} (${counterTarget}/${counterTarget})`
-                    : completed
-                      ? `取消完成 ${task.title}`
-                      : `标记完成 ${task.title}`
+                      ? `取消勾选以重置 ${task.title} 全部子任务`
+                      : `勾选以一键完成 ${task.title} 全部子任务`
+                    : isCounter
+                      ? completed
+                        ? `取消勾选以重置 ${task.title} 计数`
+                        : `勾选以一键填满 ${task.title} (${counterTarget}/${counterTarget})`
+                      : completed
+                        ? `取消完成 ${task.title}`
+                        : `标记完成 ${task.title}`
                 }
                 className="h-5 w-5 cursor-pointer rounded border-[var(--border-subtle)] accent-[var(--accent-emerald)]"
               />
@@ -459,6 +532,35 @@ export function DailyChecklist({
                   <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
                     {rangeLabel}
                   </span>
+                )}
+
+                {hasSubtasks && subtaskProgress && (
+                  <button
+                    type="button"
+                    aria-expanded={subtasksExpanded}
+                    aria-label={
+                      subtasksExpanded
+                        ? `收起 ${task.title} 子任务`
+                        : `展开 ${task.title} 子任务`
+                    }
+                    onClick={() =>
+                      toggleSubtasksExpanded(task.id, subtasksExpanded)
+                    }
+                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums transition hover:brightness-110 ${
+                      completed
+                        ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]'
+                    }`}
+                  >
+                    {subtasksExpanded ? (
+                      <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                    ) : (
+                      <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    <span>
+                      {subtaskProgress.completed}/{subtaskProgress.total}
+                    </span>
+                  </button>
                 )}
               </div>
 
@@ -651,6 +753,112 @@ export function DailyChecklist({
             </div>
           </div>
         </div>
+
+        {hasSubtasks &&
+          subtasksExpanded &&
+          task.kind === 'recurring' &&
+          task.subtasks && (
+            <div
+              data-subtask-list={task.id}
+              className="mt-2.5 ml-5 space-y-1.5 border-l-2 border-[var(--border-subtle)] pl-3 sm:ml-7"
+            >
+              {task.subtasks.map((sub) => {
+                const subCompleted = isSubtaskCompleted(sub, profile.dailyState);
+                const subIsCounter = sub.completionMode.type === 'counter';
+                const subCounterValue = subIsCounter
+                  ? getSubtaskCounterValue(sub, profile.dailyState)
+                  : 0;
+                const subTarget =
+                  sub.completionMode.type === 'counter'
+                    ? sub.completionMode.targetCount
+                    : 1;
+
+                return (
+                  <div
+                    key={sub.id}
+                    data-subtask-id={sub.id}
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 transition ${
+                      subCompleted
+                        ? 'border-emerald-500/35 bg-emerald-500/10 dark:border-emerald-400/30'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]'
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      <label className="-m-1 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center sm:m-0 sm:mt-0.5 sm:h-4 sm:w-4">
+                        <input
+                          type="checkbox"
+                          checked={subCompleted}
+                          onChange={() => onToggleSubtask(task.id, sub.id)}
+                          aria-label={sub.title}
+                          title={
+                            subIsCounter
+                              ? subCompleted
+                                ? `取消勾选以重置 ${sub.title} 计数`
+                                : `勾选以一键填满 ${sub.title} (${subTarget}/${subTarget})`
+                              : subCompleted
+                                ? `取消完成 ${sub.title}`
+                                : `标记完成 ${sub.title}`
+                          }
+                          className="h-4 w-4 cursor-pointer rounded border-[var(--border-subtle)] accent-[var(--accent-emerald)]"
+                        />
+                      </label>
+                      <div className="min-w-0 flex-1">
+                        <span
+                          className={`block truncate text-xs font-medium ${
+                            subCompleted
+                              ? 'text-emerald-800/80 line-through decoration-emerald-600/70 dark:text-emerald-200/80'
+                              : 'text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {sub.title}
+                        </span>
+                        {sub.notes && (
+                          <p className="truncate text-[11px] text-[var(--text-muted)]">
+                            {sub.notes}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {subIsCounter && (
+                      <div
+                        aria-label={`${sub.title} 计次控制`}
+                        className="flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5"
+                      >
+                        <button
+                          type="button"
+                          disabled={subCounterValue <= 0}
+                          onClick={() => onAdjustSubtaskCounter(task.id, sub.id, -1)}
+                          aria-label={`减少 ${sub.title} 计数`}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] transition hover:border-[var(--border-accent)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <Minus className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                        <span
+                          className={`min-w-[2.75rem] text-center font-mono text-[11px] font-bold tabular-nums ${
+                            subCompleted
+                              ? 'text-emerald-600 dark:text-emerald-300'
+                              : 'text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {subCounterValue} / {subTarget}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={subCounterValue >= subTarget}
+                          onClick={() => onAdjustSubtaskCounter(task.id, sub.id, 1)}
+                          aria-label={`增加 ${sub.title} 计数`}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] transition hover:border-[var(--border-accent)] hover:text-[var(--accent-cyan)] disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <Plus className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
       </li>
     );
   };
@@ -931,6 +1139,7 @@ export function DailyChecklist({
                                 </span>
                               )}
                           </span>
+                          {renderInactiveSubtaskBadge(task)}
                         </div>
                       </div>
                     </div>
@@ -1042,6 +1251,7 @@ export function DailyChecklist({
                               {rangeLabel}
                             </span>
                           )}
+                          {renderInactiveSubtaskBadge(task)}
                         </div>
                       </div>
                     </div>
@@ -1110,8 +1320,13 @@ export function DailyChecklist({
           actionSheetTask.kind === 'recurring' &&
           !actionSheetTask.paused &&
           !isActiveInTodayList;
+        const sheetHasSubtasks =
+          actionSheetTask.kind === 'recurring' &&
+          Boolean(actionSheetTask.subtasks && actionSheetTask.subtasks.length > 0);
         const allowCounter =
-          isActiveInTodayList && actionSheetTask.completionMode.type === 'counter';
+          isActiveInTodayList &&
+          !sheetHasSubtasks &&
+          actionSheetTask.completionMode.type === 'counter';
         const counterValue = allowCounter
           ? getTaskCounterValue(actionSheetTask, profile.dailyState)
           : 0;

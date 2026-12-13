@@ -59,6 +59,7 @@ import {
   addRecurringTask,
   addWatchedServers,
   adjustCounterTask,
+  adjustSubtaskCounter,
   applyScopedServerSync,
   calculateDailyProgress,
   calculateHistorySummary,
@@ -86,6 +87,7 @@ import {
   setServerManualCalibration,
   switchActiveProfile,
   toggleGoalCompleted,
+  toggleSubtaskCompletion,
   toggleTaskCompletion,
   toggleTaskPaused,
   updateGoal,
@@ -811,6 +813,16 @@ export function App({ env, onLockAccessGate }: AppProps) {
           onCompleteAllCounter={(taskId) =>
             applyMutation((prev, currentNow) =>
               completeAllCounterTask(prev, taskId, currentNow),
+            )
+          }
+          onToggleSubtask={(taskId, subtaskId) =>
+            applyMutation((prev, currentNow) =>
+              toggleSubtaskCompletion(prev, taskId, subtaskId, currentNow),
+            )
+          }
+          onAdjustSubtaskCounter={(taskId, subtaskId, delta) =>
+            applyMutation((prev, currentNow) =>
+              adjustSubtaskCounter(prev, taskId, subtaskId, delta, currentNow),
             )
           }
           onTogglePause={(taskId) =>
