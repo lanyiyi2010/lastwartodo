@@ -34,6 +34,7 @@ import {
   deleteProfile,
   deleteTask,
   deleteTaskPoolItem,
+  flipBiWeeklyEventSchedule,
   loadState,
   removeWatchedServer,
   saveProfileAsCustomTemplate,
@@ -846,6 +847,58 @@ describe('Ticket 08 — Deterministic Safe Merge Engine', () => {
       createdGameDay: '2025-10-03',
       updatedAt: t2.toISOString(),
     });
+  });
+
+  it('preserves and merges biWeeklyCalibration across serialization, Safe Merge, and calibration tombstones', () => {
+    let base = createInitialState(t0);
+    base = {
+      ...base,
+      profiles: base.profiles.map((p) => ({ ...p, homeServerId: 105 })),
+    };
+    base = setServerManualCalibration(
+      base,
+      105,
+      { mode: 'shinyOffset', anchorGameDay: '2026-06-15', offsetDays: 0, updatedAt: t0.toISOString() },
+      t0,
+    );
+    // Initial state on 2026-06-15 (Monday, 23 weeks from 2026-01-05 -> default 'general')
+    // Flipping once sets both per-server and fallback to 'zombie'
+    base = flipBiWeeklyEventSchedule(base, 105, t0);
+    base = flipBiWeeklyEventSchedule(base, undefined, t0);
+
+    // Serialization + re-parse preserves both per-server and fallback biWeeklyCalibration
+    const serialized = serializeSyncedState(base);
+    const reparsed = parseImportedBackup(serialized, t1);
+    expect(reparsed.ok).toBe(true);
+    if (reparsed.ok) {
+      expect(reparsed.state.scopedServers['105']?.biWeeklyCalibration?.cycle).toBe('zombie');
+      expect(reparsed.state.settings.biWeeklyCalibration?.cycle).toBe('zombie');
+    }
+
+    // Device A clears Shiny manualCalibration at t1 (server 105 has no createdAt)
+    const localCleared = clearServerManualCalibration(base, 105, t1);
+    expect(localCleared.scopedServers['105']?.biWeeklyCalibration?.cycle).toBe('zombie');
+
+    // Device B flips bi-weekly again at t2 > t1 on server 105 and fallback settings
+    let remoteFlipped = flipBiWeeklyEventSchedule(base, 105, t2);
+    remoteFlipped = flipBiWeeklyEventSchedule(remoteFlipped, undefined, t2);
+
+    for (const merged of [
+      safeMergeAppStates(localCleared, remoteFlipped, tMerge),
+      safeMergeAppStates(remoteFlipped, localCleared, tMerge),
+    ]) {
+      expect(merged.scopedServers['105']?.manualCalibration).toBeUndefined();
+      expect(merged.scopedServers['105']?.biWeeklyCalibration).toEqual({
+        anchorWeekStart: '2026-06-15',
+        cycle: 'general',
+        updatedAt: t2.toISOString(),
+      });
+      expect(merged.settings.biWeeklyCalibration).toEqual({
+        anchorWeekStart: '2026-06-15',
+        cycle: 'general',
+        updatedAt: t2.toISOString(),
+      });
+    }
   });
 });
 

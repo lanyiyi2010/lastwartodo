@@ -14,12 +14,16 @@ import {
   utcMsToGameDay,
 } from './schedule';
 import type {
+  BiWeeklyCalibration,
+  BiWeeklyCycleKind,
   ScopedServerRecord,
   ServerSeasonStart,
   ShinyDayOffset,
   WatchedServerSpec,
   Weekday,
 } from './types';
+
+export type { BiWeeklyCycleKind };
 
 export const MAX_WATCHED_RANGE_SPAN = 200;
 
@@ -210,8 +214,6 @@ export function evaluateServerSnapshot(
   };
 }
 
-export type BiWeeklyCycleKind = 'zombie' | 'general';
-
 export interface BiWeeklyEventItem {
   nameEn: string;
   nameZh: string;
@@ -231,6 +233,12 @@ export interface BiWeeklyWeekSchedule {
 export interface BiWeeklyEventSchedule {
   thisWeek: BiWeeklyWeekSchedule;
   nextWeek: BiWeeklyWeekSchedule;
+  isManuallyCalibrated: boolean;
+  isFlipped: boolean;
+}
+
+export interface BiWeeklyEventOptions {
+  calibration?: BiWeeklyCalibration | null;
 }
 
 const BIWEEKLY_LINEUPS: Record<
@@ -263,21 +271,51 @@ const BIWEEKLY_LINEUPS: Record<
   },
 };
 
+function computeBiWeeklyCycleForMonday(
+  targetMonday: GameDay,
+  anchorGameDay: GameDay,
+  anchorCycle: BiWeeklyCycleKind,
+): BiWeeklyCycleKind {
+  const anchorMonday = getWeekStartMonday(anchorGameDay);
+  const diffWeeks = Math.round(diffGameDays(targetMonday, anchorMonday) / 7);
+  const parity = ((diffWeeks % 2) + 2) % 2;
+  if (parity === 0) {
+    return anchorCycle;
+  }
+  return anchorCycle === 'zombie' ? 'general' : 'zombie';
+}
+
 export function getBiWeeklyEventSchedule(
   serverGameDay: GameDay,
   anchorGameDay?: GameDay | null,
+  options?: BiWeeklyEventOptions,
 ): BiWeeklyEventSchedule {
   const thisMonday = getWeekStartMonday(serverGameDay);
   const nextMonday = addGameDays(thisMonday, 7);
-  const anchorMonday = getWeekStartMonday(
+  const defaultAnchor =
     anchorGameDay && isValidGameDay(anchorGameDay)
       ? anchorGameDay
-      : DEFAULT_CYCLE_ANCHOR_WEEK_START,
+      : DEFAULT_CYCLE_ANCHOR_WEEK_START;
+  const defaultThisCycle = computeBiWeeklyCycleForMonday(
+    thisMonday,
+    defaultAnchor,
+    'zombie',
   );
-  const diffWeeks = Math.round(diffGameDays(thisMonday, anchorMonday) / 7);
-  const parity = ((diffWeeks % 2) + 2) % 2;
 
-  const thisCycle: BiWeeklyCycleKind = parity === 0 ? 'zombie' : 'general';
+  const calibration = options?.calibration;
+  const hasValidCalibration = Boolean(
+    calibration &&
+      isValidGameDay(calibration.anchorWeekStart) &&
+      (calibration.cycle === 'zombie' || calibration.cycle === 'general'),
+  );
+  const thisCycle =
+    hasValidCalibration && calibration
+      ? computeBiWeeklyCycleForMonday(
+          thisMonday,
+          calibration.anchorWeekStart,
+          calibration.cycle,
+        )
+      : defaultThisCycle;
   const nextCycle: BiWeeklyCycleKind = thisCycle === 'zombie' ? 'general' : 'zombie';
 
   const weekday = getGameDayWeekday(serverGameDay);
@@ -301,6 +339,8 @@ export function getBiWeeklyEventSchedule(
       isMidweekActive: false,
       isSundayActive: false,
     },
+    isManuallyCalibrated: hasValidCalibration,
+    isFlipped: thisCycle !== defaultThisCycle,
   };
 }
 

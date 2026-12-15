@@ -21,6 +21,7 @@ import {
   clearServerManualCalibration,
   createInitialState,
   createProfile,
+  flipBiWeeklyEventSchedule,
   getActiveProfile,
   loadState,
   removeWatchedServer,
@@ -238,6 +239,59 @@ describe('Server Intelligence — Bi-Weekly Events, VS Themes & 4-Hour Arms Race
     expect(week1Mon.nextWeek.cycle).toBe('zombie');
     expect(week1Mon.nextWeek.midweekEvent.nameEn).toBe('Zombie Invasion');
     expect(week1Mon.nextWeek.sundayEvent.nameEn).toBe('Rampage Bosses');
+    expect(week1Mon.isManuallyCalibrated).toBe(false);
+    expect(week1Mon.isFlipped).toBe(false);
+  });
+
+  it('supports manual bi-weekly calibration across current, next, and +2 weeks', () => {
+    const anchor = '2026-06-15'; // Monday -> default zombie
+
+    const sameWeek = getBiWeeklyEventSchedule('2026-06-17', anchor, {
+      calibration: {
+        anchorWeekStart: '2026-06-15',
+        cycle: 'general',
+        updatedAt: '2026-06-17T05:00:00.000Z',
+      },
+    });
+    expect(sameWeek.isManuallyCalibrated).toBe(true);
+    expect(sameWeek.isFlipped).toBe(true);
+    expect(sameWeek.thisWeek.cycle).toBe('general');
+    expect(sameWeek.thisWeek.midweekEvent.nameEn).toBe("General's Trial");
+    expect(sameWeek.nextWeek.cycle).toBe('zombie');
+
+    const nextWeek = getBiWeeklyEventSchedule('2026-06-24', anchor, {
+      calibration: {
+        anchorWeekStart: '2026-06-15',
+        cycle: 'general',
+        updatedAt: '2026-06-17T05:00:00.000Z',
+      },
+    });
+    expect(nextWeek.isManuallyCalibrated).toBe(true);
+    expect(nextWeek.isFlipped).toBe(true);
+    expect(nextWeek.thisWeek.cycle).toBe('zombie');
+    expect(nextWeek.nextWeek.cycle).toBe('general');
+
+    const plusTwoWeeks = getBiWeeklyEventSchedule('2026-06-29', anchor, {
+      calibration: {
+        anchorWeekStart: '2026-06-15',
+        cycle: 'general',
+        updatedAt: '2026-06-17T05:00:00.000Z',
+      },
+    });
+    expect(plusTwoWeeks.thisWeek.cycle).toBe('general');
+    expect(plusTwoWeeks.isFlipped).toBe(true);
+
+    // Explicitly confirming the default parity sets isManuallyCalibrated=true but isFlipped=false
+    const unflipped = getBiWeeklyEventSchedule('2026-06-15', anchor, {
+      calibration: {
+        anchorWeekStart: '2026-06-15',
+        cycle: 'zombie',
+        updatedAt: '2026-06-17T05:00:00.000Z',
+      },
+    });
+    expect(unflipped.isManuallyCalibrated).toBe(true);
+    expect(unflipped.isFlipped).toBe(false);
+    expect(unflipped.thisWeek.cycle).toBe('zombie');
   });
 
   it('computes Today\'s VS Alliance Duel theme for Mon–Sat and Sunday Prep', () => {
@@ -690,5 +744,102 @@ describe('Store — Backward-Compatible Watched Servers, Scoped Servers & Manual
     expect(getActiveProfile(withRemoved).watchedServers).toEqual([
       { kind: 'range', startServerId: 112, endServerId: 114 },
     ]);
+  });
+
+  it('persists manual bi-weekly flip per server and fallback settings across sync, manual calibration, and storage', () => {
+    const t0 = new Date('2026-06-08T05:00:00.000Z'); // Monday, 22 weeks from 2026-01-05 -> default zombie
+    const t1 = new Date('2026-06-08T05:05:00.000Z');
+    const t2 = new Date('2026-06-08T05:10:00.000Z');
+    const storage = createMemoryStorage();
+
+    // 1. No homeServerId -> stored on settings.biWeeklyCalibration
+    let state = createInitialState(t0);
+    state = flipBiWeeklyEventSchedule(state, undefined, t0);
+    expect(state.settings.biWeeklyCalibration).toEqual({
+      anchorWeekStart: '2026-06-08',
+      cycle: 'general',
+      updatedAt: t0.toISOString(),
+    });
+    saveState(storage, state);
+    const reloadedFallback = loadState(storage, t0);
+    expect(reloadedFallback.settings.biWeeklyCalibration?.cycle).toBe('general');
+
+    // Flipping back returns to zombie
+    state = flipBiWeeklyEventSchedule(reloadedFallback, undefined, t1);
+    expect(state.settings.biWeeklyCalibration?.cycle).toBe('zombie');
+
+    // 2. Per-server flip on #105 (even before createdAt is synced), isolated from #204
+    const active = getActiveProfile(state);
+    state = updateProfile(
+      state,
+      active.id,
+      { name: active.name, homeServerId: 105, avatar: active.avatar },
+      t1,
+    );
+    state = flipBiWeeklyEventSchedule(state, 105, t1);
+    expect(state.scopedServers['105']?.biWeeklyCalibration).toEqual({
+      anchorWeekStart: '2026-06-08',
+      cycle: 'general',
+      updatedAt: t1.toISOString(),
+    });
+    expect(state.scopedServers['204']).toBeUndefined();
+
+    // Preserved on reload
+    saveState(storage, state);
+    state = loadState(storage, t1);
+    expect(state.scopedServers['105']?.biWeeklyCalibration?.cycle).toBe('general');
+
+    // Preserved across applyScopedServerSync (even when server 105 createdAt arrives!)
+    state = applyScopedServerSync(
+      state,
+      {
+        '105': {
+          serverId: 105,
+          createdAt: '2026-06-08T02:00:00.000Z',
+          syncedAt: t2.toISOString(),
+          source: 'cpt-hedge',
+          updatedAt: t2.toISOString(),
+        },
+      },
+      t2,
+    );
+    expect(state.scopedServers['105']?.biWeeklyCalibration?.cycle).toBe('general');
+    const snapAfterSync = evaluateServerSnapshot(105, state.scopedServers['105'], t2);
+    const scheduleAfterSync = getBiWeeklyEventSchedule(
+      snapAfterSync.serverGameDay,
+      snapAfterSync.createdGameDay,
+      { calibration: state.scopedServers['105']?.biWeeklyCalibration },
+    );
+    expect(scheduleAfterSync.thisWeek.cycle).toBe('general');
+    expect(scheduleAfterSync.isFlipped).toBe(true);
+
+    // Preserved across setServerManualCalibration & clearServerManualCalibration
+    state = setServerManualCalibration(
+      state,
+      105,
+      { mode: 'shinyOffset', anchorGameDay: '2026-06-08', offsetDays: 0, updatedAt: t2.toISOString() },
+      t2,
+    );
+    expect(state.scopedServers['105']?.biWeeklyCalibration?.cycle).toBe('general');
+    state = clearServerManualCalibration(state, 105, t2);
+    expect(state.scopedServers['105']?.biWeeklyCalibration?.cycle).toBe('general');
+
+    // Also preserved when clearing manualCalibration on a server without createdAt
+    state = updateProfile(
+      state,
+      active.id,
+      { name: active.name, homeServerId: 305, avatar: active.avatar },
+      t2,
+    );
+    state = flipBiWeeklyEventSchedule(state, 305, t2);
+    state = setServerManualCalibration(
+      state,
+      305,
+      { mode: 'shinyOffset', anchorGameDay: '2026-06-08', offsetDays: 1, updatedAt: t2.toISOString() },
+      t2,
+    );
+    state = clearServerManualCalibration(state, 305, t2);
+    expect(state.scopedServers['305']?.manualCalibration).toBeUndefined();
+    expect(state.scopedServers['305']?.biWeeklyCalibration?.cycle).toBe('general');
   });
 });

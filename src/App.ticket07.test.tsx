@@ -488,4 +488,122 @@ describe('Ticket 07 — Offline Server Intelligence Modal, Watched Servers Radar
     expect(within(homeCard).getByText(/明天/)).toBeInTheDocument();
     expect(within(homeCard).queryByText(/手动校准生效/)).not.toBeInTheDocument();
   });
+
+  it('allows manually flipping bi-weekly events (Zombie Invasion <-> General\'s Trial) and persists across reload and exchange pull', async () => {
+    const user = userEvent.setup();
+    const preseededState = {
+      schemaVersion: 1,
+      updatedAt: '2026-06-15T05:00:00.000Z',
+      activeProfileId: 'profile-main',
+      settings: {
+        theme: 'dark',
+        resetOffsetMinutes: 0,
+        cycleAnchorWeekStart: '2026-01-05',
+      },
+      profiles: [
+        {
+          id: 'profile-main',
+          name: '主号指挥官',
+          homeServerId: 105,
+          watchedServers: [],
+          avatar: { kind: 'preset', presetId: 'commander' },
+          preferences: { autoSinkCompleted: false, collapsedPanels: {} },
+          tasks: [],
+          dailyState: {
+            gameDay: '2026-06-15',
+            completedTaskIds: {},
+            taskCounts: {},
+          },
+          updatedAt: '2026-06-15T05:00:00.000Z',
+        },
+      ],
+      scopedServers: {
+        '105': {
+          serverId: 105,
+          createdAt: '2026-06-15T02:00:00.000Z',
+          syncedAt: '2026-06-15T04:00:00.000Z',
+          source: 'cpt-hedge',
+          updatedAt: '2026-06-15T04:00:00.000Z',
+        },
+      },
+    };
+
+    const env = createTestEnvironment({
+      initialNow: '2026-06-15T05:30:00.000Z',
+      localTimeZone: 'Asia/Shanghai',
+      initialStorage: {
+        [STORAGE_KEY]: JSON.stringify(preseededState),
+      },
+    });
+
+    const { unmount } = render(<App env={env} />);
+    const modal = await openTopModal(user, '服务器情报');
+    const homeCard = within(modal).getByRole('region', { name: '本服情报' });
+    const biWeeklySection = within(homeCard).getByLabelText('双周轮换活动');
+
+    // Initial state: This Week = Zombie Invasion + Rampage Bosses; Next Week = General's Trial + Doomsday
+    expect(biWeeklySection).toHaveTextContent(/本周双周活动.*丧尸入侵.*狂暴首领.*下周预告.*将军试炼.*末日降临/);
+    expect(within(biWeeklySection).queryByText('已手动翻转')).not.toBeInTheDocument();
+
+    // Click flip button
+    await user.click(
+      within(biWeeklySection).getByRole('button', { name: '翻转本周/下周' }),
+    );
+    expect(biWeeklySection).toHaveTextContent(/本周双周活动.*将军试炼.*末日降临.*下周预告.*丧尸入侵.*狂暴首领/);
+    expect(within(biWeeklySection).getByText('已手动翻转')).toBeInTheDocument();
+
+    // Subsequent exchange JSON sync updating createdAt to an odd week MUST NOT undo the manual flip
+    const fileInput = within(modal).getByLabelText('导入本地服务器同步 JSON 文件');
+    await user.upload(
+      fileInput,
+      new File(
+        [
+          JSON.stringify({
+            schemaVersion: 1,
+            requestedServerIds: [105],
+            fulfilledAt: '2026-06-15T06:00:00.000Z',
+            servers: {
+              '105': { serverId: 105, createdAt: '2026-06-08T02:00:00.000Z' },
+            },
+          }),
+        ],
+        SERVER_EXCHANGE_FILENAME,
+        { type: 'application/json' },
+      ),
+    );
+    await within(modal).findByText(/本地 JSON 定向同步 1 个目标服务器/);
+    expect(biWeeklySection).toHaveTextContent(/本周双周活动.*将军试炼.*末日降临.*下周预告.*丧尸入侵.*狂暴首领/);
+
+    // Remount from storage preserves flipped bi-weekly events
+    unmount();
+    render(<App env={env} />);
+    const reopenedModal = await openTopModal(user, '服务器情报');
+    const reopenedBiWeekly = within(reopenedModal).getByLabelText('双周轮换活动');
+    expect(reopenedBiWeekly).toHaveTextContent(/本周双周活动.*将军试炼.*末日降临.*下周预告.*丧尸入侵.*狂暴首领/);
+
+    // Clicking flip again swaps back
+    await user.click(
+      within(reopenedBiWeekly).getByRole('button', { name: '翻转本周/下周' }),
+    );
+    expect(reopenedBiWeekly).toHaveTextContent(/本周双周活动.*丧尸入侵.*狂暴首领.*下周预告.*将军试炼.*末日降临/);
+  });
+
+  it('supports flipping bi-weekly events even when no homeServerId is configured', async () => {
+    const user = userEvent.setup();
+    const env = createTestEnvironment({
+      initialNow: '2026-06-08T05:30:00.000Z', // Monday, 22 weeks from 2026-01-05 -> even week -> zombie
+      localTimeZone: 'Asia/Shanghai',
+    });
+
+    render(<App env={env} />);
+    const modal = await openTopModal(user, '服务器情报');
+    const biWeeklySection = within(modal).getByLabelText('双周轮换活动');
+
+    expect(biWeeklySection).toHaveTextContent(/本周双周活动.*丧尸入侵.*狂暴首领.*下周预告.*将军试炼.*末日降临/);
+    await user.click(
+      within(biWeeklySection).getByRole('button', { name: '翻转本周/下周' }),
+    );
+    expect(biWeeklySection).toHaveTextContent(/本周双周活动.*将军试炼.*末日降临.*下周预告.*丧尸入侵.*狂暴首领/);
+    expect(within(biWeeklySection).getByText('已手动翻转')).toBeInTheDocument();
+  });
 });

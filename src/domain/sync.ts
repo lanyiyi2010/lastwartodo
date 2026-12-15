@@ -145,6 +145,9 @@ export function stripStateToCleanPayload(state: AppState): AppState {
       theme: state.settings.theme,
       resetOffsetMinutes: state.settings.resetOffsetMinutes,
       cycleAnchorWeekStart: state.settings.cycleAnchorWeekStart,
+      ...(state.settings.biWeeklyCalibration
+        ? { biWeeklyCalibration: state.settings.biWeeklyCalibration }
+        : {}),
     },
     profiles: state.profiles,
     taskPool: state.taskPool,
@@ -241,7 +244,8 @@ export function isPristineLocalState(state: AppState): boolean {
     state.profiles.length !== 1 ||
     state.taskPool.length > 0 ||
     state.customTemplates.length > 0 ||
-    Object.keys(state.scopedServers).length > 0
+    Object.keys(state.scopedServers).length > 0 ||
+    state.settings.biWeeklyCalibration !== undefined
   ) {
     return false;
   }
@@ -944,7 +948,7 @@ function applyCalibrationTombstoneToServerRecord(
   ) {
     return record;
   }
-  if (!record.createdAt) {
+  if (!record.createdAt && !record.biWeeklyCalibration) {
     return null;
   }
   const { manualCalibration: _removed, ...rest } = record;
@@ -985,6 +989,19 @@ function mergeScopedServerRecord(
     manualCalibration = local.manualCalibration ?? remote.manualCalibration;
   }
 
+  let biWeeklyCalibration = local.biWeeklyCalibration;
+  if (local.biWeeklyCalibration && remote.biWeeklyCalibration) {
+    biWeeklyCalibration =
+      compareIsoTimestamps(
+        remote.biWeeklyCalibration.updatedAt,
+        local.biWeeklyCalibration.updatedAt,
+      ) > 0
+        ? remote.biWeeklyCalibration
+        : local.biWeeklyCalibration;
+  } else {
+    biWeeklyCalibration = local.biWeeklyCalibration ?? remote.biWeeklyCalibration;
+  }
+
   const source: 'cpt-hedge' | 'manual' =
     createdAt && syncedAt ? 'cpt-hedge' : 'manual';
 
@@ -995,6 +1012,7 @@ function mergeScopedServerRecord(
     ...(syncedAt ? { syncedAt } : {}),
     source,
     ...(manualCalibration ? { manualCalibration } : {}),
+    ...(biWeeklyCalibration ? { biWeeklyCalibration } : {}),
     updatedAt: maxIsoTimestamp(local.updatedAt, remote.updatedAt) ?? local.updatedAt,
   };
 }
@@ -1066,7 +1084,23 @@ export function safeMergeAppStates(
 ): AppState {
   const nowIso = now.toISOString();
   const remoteRootNewer = compareIsoTimestamps(remote.updatedAt, local.updatedAt) > 0;
-  const settings = remoteRootNewer ? { ...remote.settings } : { ...local.settings };
+  const baseSettings = remoteRootNewer ? { ...remote.settings } : { ...local.settings };
+  let mergedDefaultBiWeekly = local.settings.biWeeklyCalibration;
+  if (local.settings.biWeeklyCalibration && remote.settings.biWeeklyCalibration) {
+    mergedDefaultBiWeekly =
+      compareIsoTimestamps(
+        remote.settings.biWeeklyCalibration.updatedAt,
+        local.settings.biWeeklyCalibration.updatedAt,
+      ) > 0
+        ? remote.settings.biWeeklyCalibration
+        : local.settings.biWeeklyCalibration;
+  } else {
+    mergedDefaultBiWeekly =
+      local.settings.biWeeklyCalibration ?? remote.settings.biWeeklyCalibration;
+  }
+  const settings = mergedDefaultBiWeekly
+    ? { ...baseSettings, biWeeklyCalibration: mergedDefaultBiWeekly }
+    : baseSettings;
   const currentGameDay = getGameDaySnapshot(now, {
     resetOffsetMinutes: settings.resetOffsetMinutes,
   }).gameDay;

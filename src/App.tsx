@@ -71,6 +71,7 @@ import {
   deleteProfile,
   deleteTask,
   deleteTaskPoolItem,
+  flipBiWeeklyEventSchedule,
   getAbsorbableFlatTasks,
   getActiveProfile,
   getTaskCounterValue,
@@ -951,6 +952,7 @@ export function App({ env, onLockAccessGate }: AppProps) {
           localTimeZone={env.localTimeZone}
           scopedServers={effectiveState.scopedServers}
           scopedTargetServerIds={scopedTargetServerIds}
+          defaultBiWeeklyCalibration={effectiveState.settings.biWeeklyCalibration}
           lastServerSyncAt={effectiveState.lastServerSyncAt}
           lastExchangeRequestedAt={lastExchangeRequestedAt}
           gistConnected={gistConnected}
@@ -988,6 +990,11 @@ export function App({ env, onLockAccessGate }: AppProps) {
           onClearManualCalibration={(serverId) =>
             applyMutation((prev, currentNow) =>
               clearServerManualCalibration(prev, serverId, currentNow),
+            )
+          }
+          onFlipBiWeeklyCycle={(serverId) =>
+            applyMutation((prev, currentNow) =>
+              flipBiWeeklyEventSchedule(prev, serverId, currentNow),
             )
           }
           onOpenEditActiveProfile={() => {

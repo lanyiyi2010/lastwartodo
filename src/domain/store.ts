@@ -34,6 +34,9 @@ import {
 import {
   collectAllScopedServerIds,
   deduplicateWatchedServerSpecs,
+  evaluateServerSnapshot,
+  getBiWeeklyEventSchedule,
+  getServerGameDay,
   MAX_WATCHED_RANGE_SPAN,
   watchedServerSpecKey,
 } from './serverIntelligence';
@@ -46,6 +49,8 @@ import {
 import type {
   AppSettings,
   AppState,
+  BiWeeklyCalibration,
+  BiWeeklyCycleKind,
   CustomTemplate,
   CustomTemplateDraft,
   DailyHistoryEntry,
@@ -594,6 +599,29 @@ function sanitizeManualCalibration(
   return undefined;
 }
 
+function sanitizeBiWeeklyCalibration(
+  raw: unknown,
+  fallbackIso: string,
+): BiWeeklyCalibration | undefined {
+  if (!isRecord(raw)) {
+    return undefined;
+  }
+  if (
+    !isValidGameDay(raw.anchorWeekStart) ||
+    (raw.cycle !== 'zombie' && raw.cycle !== 'general')
+  ) {
+    return undefined;
+  }
+  const updatedAt = isValidIsoTimestamp(raw.updatedAt)
+    ? raw.updatedAt
+    : fallbackIso;
+  return {
+    anchorWeekStart: getWeekStartMonday(raw.anchorWeekStart),
+    cycle: raw.cycle,
+    updatedAt,
+  };
+}
+
 function sanitizeSeasonStarts(raw: unknown): ServerSeasonStart[] | undefined {
   if (!Array.isArray(raw)) {
     return undefined;
@@ -648,7 +676,11 @@ function sanitizeScopedServers(
       value.manualCalibration,
       fallbackIso,
     );
-    if (!createdAt && !manualCalibration) {
+    const biWeeklyCalibration = sanitizeBiWeeklyCalibration(
+      value.biWeeklyCalibration,
+      fallbackIso,
+    );
+    if (!createdAt && !manualCalibration && !biWeeklyCalibration) {
       continue;
     }
     result[String(serverId)] = {
@@ -661,6 +693,7 @@ function sanitizeScopedServers(
           ? value.source
           : 'manual',
       ...(manualCalibration ? { manualCalibration } : {}),
+      ...(biWeeklyCalibration ? { biWeeklyCalibration } : {}),
       updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : fallbackIso,
     };
   }
@@ -1381,6 +1414,10 @@ export function sanitizeAppState(
   const cycleAnchorWeekStart = sanitizeCycleAnchorWeekStart(
     rawSettings.cycleAnchorWeekStart,
   );
+  const biWeeklyCalibration = sanitizeBiWeeklyCalibration(
+    rawSettings.biWeeklyCalibration,
+    nowIso,
+  );
   const { gameDay } = getGameDaySnapshot(now, { resetOffsetMinutes });
 
   const rawProfiles = Array.isArray(raw.profiles) ? raw.profiles : [];
@@ -1414,6 +1451,7 @@ export function sanitizeAppState(
       theme,
       resetOffsetMinutes,
       cycleAnchorWeekStart,
+      ...(biWeeklyCalibration ? { biWeeklyCalibration } : {}),
     },
     profiles,
     taskPool: sanitizeTaskPool(raw.taskPool, gameDay, nowIso),
@@ -3292,6 +3330,10 @@ export function updateSettings(
   now: Date,
 ): AppState {
   const nowIso = now.toISOString();
+  const biWeeklyCalibration =
+    'biWeeklyCalibration' in patch
+      ? sanitizeBiWeeklyCalibration(patch.biWeeklyCalibration, nowIso)
+      : state.settings.biWeeklyCalibration;
   const nextSettings: AppSettings = {
     theme: patch.theme !== undefined ? normalizeTheme(patch.theme) : state.settings.theme,
     resetOffsetMinutes:
@@ -3302,6 +3344,7 @@ export function updateSettings(
       patch.cycleAnchorWeekStart !== undefined
         ? sanitizeCycleAnchorWeekStart(patch.cycleAnchorWeekStart)
         : state.settings.cycleAnchorWeekStart,
+    ...(biWeeklyCalibration ? { biWeeklyCalibration } : {}),
   };
 
   const updated: AppState = {
@@ -3671,6 +3714,9 @@ export function applyScopedServerSync(
     nextScopedServers[key] = {
       ...record,
       ...(prev?.manualCalibration ? { manualCalibration: prev.manualCalibration } : {}),
+      ...(prev?.biWeeklyCalibration
+        ? { biWeeklyCalibration: prev.biWeeklyCalibration }
+        : {}),
       updatedAt: nowIso,
     };
   }
@@ -3708,6 +3754,9 @@ export function setServerManualCalibration(
       ...calibration,
       updatedAt: nowIso,
     },
+    ...(prev?.biWeeklyCalibration
+      ? { biWeeklyCalibration: prev.biWeeklyCalibration }
+      : {}),
     updatedAt: nowIso,
   };
 
@@ -3748,7 +3797,7 @@ export function clearServerManualCalibration(
   const nowIso = now.toISOString();
   const nextScopedServers = { ...reconciled.scopedServers };
 
-  if (prev.createdAt) {
+  if (prev.createdAt || prev.biWeeklyCalibration) {
     const { manualCalibration: _removed, ...rest } = prev;
     nextScopedServers[key] = {
       ...rest,
@@ -3773,6 +3822,83 @@ export function clearServerManualCalibration(
     },
     nextTombstones,
   );
+}
+
+/**
+ * Flips the bi-weekly alternating event parity (Zombie Invasion <-> General's Trial)
+ * by pinning the opposite cycle onto the current week for the given server,
+ * or onto global settings when no home server is configured.
+ */
+export function flipBiWeeklyEventSchedule(
+  state: AppState,
+  serverId: number | undefined,
+  now: Date,
+): AppState {
+  const reconciled = reconcileGameDay(state, now);
+  const serverGameDay = getServerGameDay(now);
+  const nowIso = now.toISOString();
+
+  if (serverId !== undefined) {
+    const validId = parseServerId(serverId);
+    if (validId === undefined) {
+      return state;
+    }
+    const key = String(validId);
+    const prev = reconciled.scopedServers[key];
+    const snap = evaluateServerSnapshot(validId, prev, now);
+    const current = getBiWeeklyEventSchedule(serverGameDay, snap.createdGameDay, {
+      calibration: prev?.biWeeklyCalibration,
+    });
+    const flippedCycle: BiWeeklyCycleKind =
+      current.thisWeek.cycle === 'zombie' ? 'general' : 'zombie';
+    const nextCalibration: BiWeeklyCalibration = {
+      anchorWeekStart: current.thisWeek.weekStart,
+      cycle: flippedCycle,
+      updatedAt: nowIso,
+    };
+
+    const nextRecord: ScopedServerRecord = {
+      serverId: validId,
+      ...(prev?.createdAt ? { createdAt: prev.createdAt } : {}),
+      ...(prev?.seasonStarts ? { seasonStarts: prev.seasonStarts } : {}),
+      ...(prev?.syncedAt ? { syncedAt: prev.syncedAt } : {}),
+      source: prev?.source ?? 'manual',
+      ...(prev?.manualCalibration
+        ? { manualCalibration: prev.manualCalibration }
+        : {}),
+      biWeeklyCalibration: nextCalibration,
+      updatedAt: nowIso,
+    };
+
+    return {
+      ...reconciled,
+      updatedAt: nowIso,
+      scopedServers: {
+        ...reconciled.scopedServers,
+        [key]: nextRecord,
+      },
+    };
+  }
+
+  const current = getBiWeeklyEventSchedule(serverGameDay, null, {
+    calibration: reconciled.settings.biWeeklyCalibration,
+  });
+  const flippedCycle: BiWeeklyCycleKind =
+    current.thisWeek.cycle === 'zombie' ? 'general' : 'zombie';
+  const nextCalibration: BiWeeklyCalibration = {
+    anchorWeekStart: current.thisWeek.weekStart,
+    cycle: flippedCycle,
+    updatedAt: nowIso,
+  };
+
+  return {
+    ...reconciled,
+    updatedAt: nowIso,
+    settings: {
+      ...reconciled.settings,
+      biWeeklyCalibration: nextCalibration,
+    },
+  };
 }
 
 export function importTaskDefinitionsToActiveProfile(

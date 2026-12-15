@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Calendar,
   CheckCircle2,
   ChevronDown,
@@ -36,6 +37,7 @@ import {
 } from '../domain/serverIntelligence';
 import type { ServerExchangePublishResult } from '../domain/sync';
 import type {
+  BiWeeklyCalibration,
   Profile,
   ScopedServerRecord,
   ServerManualCalibration,
@@ -49,6 +51,7 @@ export interface ServerIntelligencePanelProps {
   localTimeZone?: string;
   scopedServers: Readonly<Record<string, ScopedServerRecord>>;
   scopedTargetServerIds: readonly number[];
+  defaultBiWeeklyCalibration?: BiWeeklyCalibration;
   lastServerSyncAt?: string;
   lastExchangeRequestedAt?: string;
   gistConnected: boolean;
@@ -69,6 +72,7 @@ export interface ServerIntelligencePanelProps {
     calibration: ServerManualCalibration,
   ) => void;
   onClearManualCalibration: (serverId: number) => void;
+  onFlipBiWeeklyCycle: (serverId: number | undefined) => void;
   onOpenEditActiveProfile: () => void;
 }
 
@@ -107,6 +111,7 @@ export function ServerIntelligencePanel({
   localTimeZone,
   scopedServers,
   scopedTargetServerIds,
+  defaultBiWeeklyCalibration,
   lastServerSyncAt,
   lastExchangeRequestedAt,
   gistConnected,
@@ -124,6 +129,7 @@ export function ServerIntelligencePanel({
   onRemoveWatchedServer,
   onSaveManualCalibration,
   onClearManualCalibration,
+  onFlipBiWeeklyCycle,
   onOpenEditActiveProfile,
 }: ServerIntelligencePanelProps) {
   const isCollapsed = inModal
@@ -162,9 +168,17 @@ export function ServerIntelligencePanel({
     [profile.homeServerId, scopedServers, now],
   );
 
+  const activeBiWeeklyCalibration =
+    profile.homeServerId !== undefined
+      ? scopedServers[String(profile.homeServerId)]?.biWeeklyCalibration
+      : defaultBiWeeklyCalibration;
+
   const biWeekly = useMemo(
-    () => getBiWeeklyEventSchedule(serverGameDay, homeSnapshot?.createdGameDay),
-    [serverGameDay, homeSnapshot?.createdGameDay],
+    () =>
+      getBiWeeklyEventSchedule(serverGameDay, homeSnapshot?.createdGameDay, {
+        calibration: activeBiWeeklyCalibration,
+      }),
+    [serverGameDay, homeSnapshot?.createdGameDay, activeBiWeeklyCalibration],
   );
 
   const vsTheme = useMemo(() => getVsDailyTheme(serverGameDay), [serverGameDay]);
@@ -764,76 +778,97 @@ export function ServerIntelligencePanel({
               </div>
 
               {/* Bi-Weekly Alternating Events */}
-              <div
-                aria-label="双周轮换活动"
-                className="grid gap-2 sm:grid-cols-2"
-              >
-                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
-                  <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-[var(--accent-cyan)]">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3 w-3" aria-hidden="true" />
-                      本周双周活动
+              <div aria-label="双周轮换活动" className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                      双周轮换活动
                     </span>
-                    <span className="font-mono text-[var(--text-muted)]">
-                      {biWeekly.thisWeek.weekStart.slice(5)}~{biWeekly.thisWeek.weekEnd.slice(5)}
-                    </span>
+                    {biWeekly.isFlipped && (
+                      <span className="rounded bg-[var(--accent-amber-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-amber)]">
+                        已手动翻转
+                      </span>
+                    )}
                   </div>
-                  <ul className="mt-1.5 space-y-1 text-xs">
-                    <li className="flex items-center justify-between gap-1">
-                      <span className="font-semibold text-[var(--text-primary)]">
-                        {biWeekly.thisWeek.midweekEvent.nameZh}
-                      </span>
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] ${
-                          biWeekly.thisWeek.isMidweekActive
-                            ? 'bg-[var(--accent-emerald-soft)] font-semibold text-[var(--accent-emerald)]'
-                            : 'text-[var(--text-muted)]'
-                        }`}
-                      >
-                        {biWeekly.thisWeek.isMidweekActive ? '进行中 · 周三–五' : '周三–周五'}
-                      </span>
-                    </li>
-                    <li className="flex items-center justify-between gap-1">
-                      <span className="font-semibold text-[var(--text-primary)]">
-                        {biWeekly.thisWeek.sundayEvent.nameZh}
-                      </span>
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] ${
-                          biWeekly.thisWeek.isSundayActive
-                            ? 'bg-[var(--accent-emerald-soft)] font-semibold text-[var(--accent-emerald)]'
-                            : 'text-[var(--text-muted)]'
-                        }`}
-                      >
-                        {biWeekly.thisWeek.isSundayActive ? '今日 · 周日' : '周日'}
-                      </span>
-                    </li>
-                  </ul>
+                  <button
+                    type="button"
+                    onClick={() => onFlipBiWeeklyCycle(profile.homeServerId)}
+                    title="若当前显示与游戏内实际活动相反，点击手动翻转本周与下周轮换（覆盖 GitHub 同步与默认推算，再次点击可翻回）"
+                    className="inline-flex h-6 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-accent)] hover:text-[var(--text-primary)]"
+                  >
+                    <ArrowLeftRight className="h-3 w-3" aria-hidden="true" />
+                    <span>翻转本周/下周</span>
+                  </button>
                 </div>
 
-                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 p-2.5">
-                  <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-[var(--text-secondary)]">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3 w-3" aria-hidden="true" />
-                      下周预告
-                    </span>
-                    <span className="font-mono text-[var(--text-muted)]">
-                      {biWeekly.nextWeek.weekStart.slice(5)}~{biWeekly.nextWeek.weekEnd.slice(5)}
-                    </span>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
+                    <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-[var(--accent-cyan)]">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3 w-3" aria-hidden="true" />
+                        本周双周活动
+                      </span>
+                      <span className="font-mono text-[var(--text-muted)]">
+                        {biWeekly.thisWeek.weekStart.slice(5)}~{biWeekly.thisWeek.weekEnd.slice(5)}
+                      </span>
+                    </div>
+                    <ul className="mt-1.5 space-y-1 text-xs">
+                      <li className="flex items-center justify-between gap-1">
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {biWeekly.thisWeek.midweekEvent.nameZh}
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] ${
+                            biWeekly.thisWeek.isMidweekActive
+                              ? 'bg-[var(--accent-emerald-soft)] font-semibold text-[var(--accent-emerald)]'
+                              : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {biWeekly.thisWeek.isMidweekActive ? '进行中 · 周三–五' : '周三–周五'}
+                        </span>
+                      </li>
+                      <li className="flex items-center justify-between gap-1">
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {biWeekly.thisWeek.sundayEvent.nameZh}
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] ${
+                            biWeekly.thisWeek.isSundayActive
+                              ? 'bg-[var(--accent-emerald-soft)] font-semibold text-[var(--accent-emerald)]'
+                              : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {biWeekly.thisWeek.isSundayActive ? '今日 · 周日' : '周日'}
+                        </span>
+                      </li>
+                    </ul>
                   </div>
-                  <ul className="mt-1.5 space-y-1 text-xs">
-                    <li className="flex items-center justify-between gap-1">
-                      <span className="font-medium text-[var(--text-secondary)]">
-                        {biWeekly.nextWeek.midweekEvent.nameZh}
+
+                  <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 p-2.5">
+                    <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-[var(--text-secondary)]">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3 w-3" aria-hidden="true" />
+                        下周预告
                       </span>
-                      <span className="text-[10px] text-[var(--text-muted)]">周三–周五</span>
-                    </li>
-                    <li className="flex items-center justify-between gap-1">
-                      <span className="font-medium text-[var(--text-secondary)]">
-                        {biWeekly.nextWeek.sundayEvent.nameZh}
+                      <span className="font-mono text-[var(--text-muted)]">
+                        {biWeekly.nextWeek.weekStart.slice(5)}~{biWeekly.nextWeek.weekEnd.slice(5)}
                       </span>
-                      <span className="text-[10px] text-[var(--text-muted)]">周日</span>
-                    </li>
-                  </ul>
+                    </div>
+                    <ul className="mt-1.5 space-y-1 text-xs">
+                      <li className="flex items-center justify-between gap-1">
+                        <span className="font-medium text-[var(--text-secondary)]">
+                          {biWeekly.nextWeek.midweekEvent.nameZh}
+                        </span>
+                        <span className="text-[10px] text-[var(--text-muted)]">周三–周五</span>
+                      </li>
+                      <li className="flex items-center justify-between gap-1">
+                        <span className="font-medium text-[var(--text-secondary)]">
+                          {biWeekly.nextWeek.sundayEvent.nameZh}
+                        </span>
+                        <span className="text-[10px] text-[var(--text-muted)]">周日</span>
+                      </li>
+                    </ul>
+                  </div>
                 </div>
               </div>
 

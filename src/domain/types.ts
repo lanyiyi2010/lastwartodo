@@ -354,6 +354,7 @@ export interface AppSettings {
   resetOffsetMinutes: number;
   /** Global anchor Monday Game Day representing Week 1 of N-week cycles (e.g. Storm Arena / 3v3 Brawl) */
   cycleAnchorWeekStart: GameDay;
+  biWeeklyCalibration?: BiWeeklyCalibration;
 }
 
 export interface AppState {
@@ -395,6 +396,14 @@ export type ServerManualCalibration =
       updatedAt: string;
     };
 
+export type BiWeeklyCycleKind = 'zombie' | 'general';
+
+export interface BiWeeklyCalibration {
+  anchorWeekStart: GameDay;
+  cycle: BiWeeklyCycleKind;
+  updatedAt: string;
+}
+
 export interface ServerSeasonStart {
   season: number;
   startAt: string;
@@ -407,5 +416,6 @@ export interface ScopedServerRecord {
   syncedAt?: string;
   source: 'cpt-hedge' | 'exchange' | 'manual';
   manualCalibration?: ServerManualCalibration;
+  biWeeklyCalibration?: BiWeeklyCalibration;
   updatedAt: string;
 }
